@@ -443,8 +443,8 @@ def fig4v2(pdf):
     from abstract_values.connective_fields.gates import load_mappings
     ori, maps = load_mappings()
     vb = np.linspace(2, 42, 200)
-    for k, (col, ttl, lt) in enumerate([("predicted", "Predicted change", "b"),
-                                        ("observed", "Observed change", "c")]):
+    for k, (col, ttl, lt) in enumerate([("predicted", "Predicted change\nMisaligned − Aligned", "b"),
+                                        ("observed", "Observed change\nMisaligned − Aligned", "c")]):
         ax = fig.add_axes([0.41 + k * 0.29, 0.60, 0.23, 0.26])
         h = dm.groupby(["value_bin", "orientation"])[col].mean().unstack()
         z = h.to_numpy()
@@ -459,7 +459,6 @@ def fig4v2(pdf):
             ax.set_ylabel("V1 orientation (deg)")
         letter(fig, ax, lt, dx=-0.05 if k else -0.06)
         axes.append(ax)
-    fig.text(0.985, 0.895, "Misaligned minus Aligned", ha="right", fontsize=6.5, color="0.35")
 
     rows = (su, TGT)
     ax = fig.add_axes([0.08, 0.12, 0.26, 0.28])            # d split-half replication
