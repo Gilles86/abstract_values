@@ -390,6 +390,101 @@ def fig4(pdf):
     plt.close(fig)
 
 
+# ============================================================================ Fig. 4 (v2)
+TGT = [("IPS0IPS12IPS345", "IPS0–5", C_IPS), ("IPS0", "IPS0", C_IPS), ("IPS12", "IPS1–2", C_IPS),
+       ("IPS345", "IPS3–5", C_IPS), ("hV4", "hV4", C_CTRL), ("LO", "LO", C_CTRL)]
+
+
+def dotcol(ax, rows, col_name, rng, scale=1.0):
+    ax.axhline(0, color="0.7", lw=0.6, ls="--", zorder=0)
+    for i, (t, _, col) in enumerate(rows[1]):
+        v = rows[0].loc[rows[0].target == t, col_name].to_numpy() * scale
+        ps.dots(ax, i, v, col, rng, w=0.1, alpha=0.3)
+        ps.mean_sem(ax, i, v, col)
+        p = stats.ttest_1samp(v, 0).pvalue
+        star = "***" if p < .001 else "**" if p < .01 else "*" if p < .05 else ""
+        ax.text(i, 1.0, star, transform=ax.get_xaxis_transform(), ha="center", va="top",
+                fontsize=7)
+    ax.set_xticks(range(len(rows[1])), [o[1] for o in rows[1]])
+    ax.tick_params(axis="x", labelrotation=40)
+    for t in ax.get_xticklabels():
+        t.set_ha("right")
+        t.set_rotation_mode("anchor")
+
+
+def fig4v2(pdf):
+    fig = plt.figure(figsize=(W, 4.9))
+    ftitle(fig, "Fig. 4  The same IPS voxels draw on different V1 populations under each mapping")
+    rng = np.random.default_rng(3)
+    al = pd.read_csv(DATA / "cf_voxel_shift_aligned.tsv", sep="\t", dtype={"subject": str})
+    dm = pd.read_csv(DATA / "cf_voxel_shift_diffmap.tsv", sep="\t", dtype={"subject": str})
+    su = pd.read_csv(DATA / "cf_voxel_shift_subjects.tsv", sep="\t", dtype={"subject": str})
+    n = su[su.target == TGT[0][0]].subject.nunique()
+
+    # a: aligned profiles, same voxels, two references
+    ax = fig.add_axes([0.08, 0.60, 0.26, 0.26])
+    g = (al.groupby(["subject", "reference", "offset"]).cf.mean().reset_index()
+           .groupby(["reference", "offset"]).cf.agg(["mean", "sem"]).reset_index())
+    for ref, col, lab in [("current", C_IPS, "Orientation worth its value\nunder this session's mapping"),
+                          ("other", "0.6", "... under the other mapping")]:
+        q = g[g.reference == ref]
+        ax.fill_between(q.offset, (q["mean"] - q["sem"]) * 1e3, (q["mean"] + q["sem"]) * 1e3,
+                        color=col, alpha=0.25, lw=0)
+        ax.plot(q.offset, q["mean"] * 1e3, color=col, lw=1.2)
+    ax.axvline(0, color="0.7", lw=0.6, ls="--", zorder=0)
+    ax.set(xlabel="V1 orientation relative to reference (deg)", xticks=[-90, -45, 0, 45, 90],
+           ylabel="Coupling (×10⁻³)", title="Aligned coupling profiles")
+    ax.text(0.03, 0.97, "This mapping", color=C_IPS, transform=ax.transAxes, va="top", fontsize=6.5)
+    ax.text(0.03, 0.86, "Other mapping", color="0.5", transform=ax.transAxes, va="top", fontsize=6.5)
+    letter(fig, ax, "a", dx=-0.07)
+    axes = [ax]
+
+    # b-c: difference map, observed and predicted, with the two mappings' ridges
+    from abstract_values.connective_fields.gates import load_mappings
+    ori, maps = load_mappings()
+    vb = np.linspace(2, 42, 200)
+    for k, (col, ttl, lt) in enumerate([("predicted", "Predicted change", "b"),
+                                        ("observed", "Observed change", "c")]):
+        ax = fig.add_axes([0.41 + k * 0.29, 0.60, 0.23, 0.26])
+        h = dm.groupby(["value_bin", "orientation"])[col].mean().unstack()
+        z = h.to_numpy()
+        z = (z - z.mean(1, keepdims=True)) / np.abs(z).max()
+        ax.imshow(z.T, origin="lower", aspect="auto", cmap="RdBu_r", vmin=-1, vmax=1,
+                  extent=(h.index.min() - 2, h.index.max() + 2, -2.5, 177.5))
+        for mp in ["cdf", "inverse_cdf"]:
+            ax.plot(vb, np.interp(vb, maps[mp], ori), color=MAP_COL[mp], lw=1.0)
+        ax.set(xlabel="Preferred value of IPS voxel (CHF)", xticks=[2, 22, 42],
+               yticks=[0, 90, 180], title=ttl)
+        if k == 0:
+            ax.set_ylabel("V1 orientation (deg)")
+        letter(fig, ax, lt, dx=-0.05 if k else -0.06)
+        axes.append(ax)
+    fig.text(0.985, 0.895, "Misaligned minus Aligned", ha="right", fontsize=6.5, color="0.35")
+
+    rows = (su, TGT)
+    ax = fig.add_axes([0.08, 0.12, 0.26, 0.28])            # d split-half replication
+    dotcol(ax, rows, "r_split", rng)
+    ax.set(ylabel="Split-half r of the change", title="Each voxel's change replicates")
+    letter(fig, ax, "d", dx=-0.07)
+    axes.append(ax)
+    ax = fig.add_axes([0.41, 0.12, 0.26, 0.28])            # e cross-half match to prediction
+    su["s_half"] = (su.s_odd + su.s_even) / 2
+    dotcol(ax, rows, "s_half", rng)
+    ax.set(ylabel="r(change, predicted change)", title="And it is the predicted change")
+    letter(fig, ax, "e", dx=-0.06)
+    axes.append(ax)
+    ax = fig.add_axes([0.72, 0.12, 0.26, 0.28])            # f voxel-wise score replicates
+    dotcol(ax, rows, "score_replication", rng)
+    ax.set(ylabel="Odd vs even runs (Fisher z)", title="Which voxels follow it replicates")
+    letter(fig, ax, "f", dx=-0.06)
+    axes.append(ax)
+    despine(*axes)
+    fig.text(0.01, 0.01, f"n = {n}; V1 orientation channels from the inverted encoding model; "
+             "neighbouring trials removed", fontsize=6, color="0.5")
+    pdf.savefig(fig)
+    plt.close(fig)
+
+
 # ============================================================================ Fig. 5
 def fig5(pdf):
     fig = plt.figure(figsize=(W, 2.9))
@@ -437,6 +532,8 @@ def main():
         fig2(pdf, cells)
         fig3(pdf, cells)
         fig4(pdf)
+        if (DATA / 'cf_voxel_shift_subjects.tsv').exists():
+            fig4v2(pdf)
         fig5(pdf)
     print("wrote", OUT)
 
