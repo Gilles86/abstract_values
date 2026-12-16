@@ -10,6 +10,7 @@ Run on the cluster (reads the per-subject score files):
     python -m abstract_values.connective_fields.collect_control_targets
     -> notes/data/cf_control_targets.tsv (one row per target x participant)
 """
+import argparse
 from pathlib import Path
 
 import pandas as pd
@@ -22,6 +23,9 @@ TARGETS = ["IPS0", "IPS12", "IPS345", "hV4", "LO", "TO", "V3ab"]
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--bids-folder", default="/shares/zne.uzh/gdehol/ds-abstractvalue")
+    idf.CF = Path(ap.parse_args().bids_folder) / "derivatives" / "connective_fields"
     rows = []
     for t in TARGETS:
         s = idf.scores(f"coupling_iem-k24-kappa16_target-{t}")
