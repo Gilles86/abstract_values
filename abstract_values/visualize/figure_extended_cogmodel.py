@@ -6,8 +6,17 @@ Panels
   c  same for bid SD
   d  model comparison ladder (PSIS-LOO, ELPD below the best model)
   e  fitted orientation prior (4 harmonics) vs Bedi et al.'s fixed prior
-  f  value distributions that the valuation stage adapts to, per mapping
-  g  noise per stage (perceptual, value, motor), per participant, in CHF of bid
+  f  perceptual noise in ORIENTATION space (deg) by orientation
+  g  value noise in VALUE space (CHF) by orientation, per mapping
+
+f and g matter because the fitted noises live in the efficient code's
+representational space, not in stimulus units. A fixed representational noise
+becomes orientation noise SD_rep / prior(theta): small at the cardinals, where the
+fitted prior is dense. Value noise becomes sigma_rep / (40 p(v)) CHF, which is
+proportional to the mapping's slope: large where a mapping is steep. Earlier
+summaries (noise_motor_dissociation.tsv) reported 40 / (2 pi sqrt(kappa_r)) "CHF",
+i.e. representational noise as if the prior were flat; with the fitted prior that
+is no longer the orientation noise.
 
 Inputs (all cached; nothing is refitted here):
   talks/2026-10_update_ruff_bedi/data/ppc_subject.tsv      PPC draws (n = 34 fits)
@@ -34,6 +43,7 @@ TALK = REPO / "talks/2026-10_update_ruff_bedi/data"
 TRACE = Path("/data/ds-abstractvalue/derivatives/cogmodels/"
              "efficient_coding_categorical_fourier4_grid161_trunc_hn_total-share_erf_trace.nc")
 CACHE = REPO / "notes/data/extended_cogmodel_prior_curves.tsv"
+NOISE_CACHE = REPO / "notes/data/extended_cogmodel_noise_curves.tsv"
 OUT = REPO / "notes/figures/extended_cogmodel.pdf"
 
 mpl.rcParams.update({
@@ -186,41 +196,68 @@ def prior_panel(ax, pc):
            xlim=(0, 180), ylim=(0, None), title="Orientation prior")
 
 
-def value_prior_panel(ax):
-    """Where values are dense under each mapping (23 equally frequent orientations): the
-    distribution the valuation stage's efficient code adapts to. Gaussian smoothing, 2 CHF."""
-    p = pd.read_csv(REPO / "notes/data/efficient_coding_paradigm_n36.tsv", sep="\t")
-    x = np.linspace(2, 42, 400)
-    for mp in ["cdf", "inverse_cdf"]:
-        v = p.loc[p.mapping == mp].drop_duplicates("orientation")["value"].to_numpy()
-        dens = np.exp(-0.5 * ((x[:, None] - v[None]) / 2.0) ** 2).sum(1)
-        dens /= np.trapezoid(dens, x)
-        ax.fill_between(x, dens, color=MAP_COL[mp], alpha=0.25, lw=0)
-        ax.plot(x, dens, color=MAP_COL[mp], lw=1.1)
-    top = ax.get_ylim()[1]
-    ax.text(19, top * 1.04, "Aligned", color=MAP_COL["inverse_cdf"], fontsize=6.8, ha="center")
-    ax.text(37, top * 1.04, "Misaligned", color=MAP_COL["cdf"], fontsize=6.8, ha="center")
-    ax.set_ylim(0, top * 1.2)
-    ax.set(xlabel="Value (CHF)", ylabel="Density", xticks=[2, 22, 42], yticks=[],
-           title="Value distributions")
+def noise_curves(n_draws=300, seed=0):
+    """Per participant x orientation: perceptual SD (deg) and value SD (CHF) per mapping.
+
+    perceptual: orientation_sd_from_kappa(kappa_r) / prior(theta), prior with mean 1
+    value:      sigma_rep * 180 |G'(theta)| / 40   (= sigma_rep / (40 p_v(v)))
+    Posterior median over draws, per participant.
+    """
+    if NOISE_CACHE.exists():
+        return pd.read_csv(NOISE_CACHE, sep="\t")
+    import arviz as az
+    from bauer.efficient_coding import orientation_sd_from_kappa, orientation_to_value_np
+    from abstract_values.cogmodels.plot_fourier_prior import THETA, prior_curves as pc
+    post = az.from_netcdf(TRACE).posterior
+    st = post.stack(s=("chain", "draw"))
+    idx = np.random.default_rng(seed).choice(st.sizes["s"], n_draws, replace=False)
+    names = [f"{c}{k}" for k in (1, 2, 3, 4) for c in "ab"]
+    slope = {m: np.abs(np.gradient(orientation_to_value_np(THETA, m), THETA))
+             for m in ("cdf", "inverse_cdf")}
+    rows = []
+    for j, sub in enumerate(post.subject.values):
+        kap = st["kappa_r"].values[j, idx]
+        sig = st["sigma_rep"].values[j, idx]
+        cur = pc({n: st[f"prior_{n}"].values[j, idx] for n in names})       # (draw, theta)
+        perc = np.median(orientation_sd_from_kappa(kap)[:, None] / cur, 0)
+        d = {"subject": sub, "orientation": THETA, "perceptual_deg": perc,
+             "perceptual_flat_deg": np.median(orientation_sd_from_kappa(kap))}
+        for m in slope:
+            d[f"value_chf_{m}"] = np.median(sig) * 180 * slope[m] / 40
+        rows.append(pd.DataFrame(d))
+    out = pd.concat(rows)
+    out.to_csv(NOISE_CACHE, sep="\t", index=False)
+    return out
 
 
-def noise_panel(ax):
-    n = pd.read_csv(TALK / "noise_motor_dissociation.tsv", sep="\t")
-    cols = [("perceptual_sd_chf", "Perceptual"), ("value_sd_chf", "Value"),
-            ("motor_sd_chf", "Motor")]
-    rng = np.random.default_rng(0)
-    for i, (c, lab) in enumerate(cols):
-        v = n[c].to_numpy()
-        ax.scatter(i + rng.uniform(-0.13, 0.13, v.size), v, s=5, color=STAGE_COL[lab],
-                   alpha=0.4, lw=0)
-        ax.plot(i, np.median(v), "o", color=STAGE_COL[lab], mec="k", mew=0.6, ms=5.5)
-    ax.set_yscale("log")
-    ax.set_yticks([0.01, 0.1, 1])
-    ax.yaxis.set_major_formatter(mpl.ticker.FuncFormatter(lambda x, _: f"{x:g}"))
-    ax.yaxis.set_minor_formatter(mpl.ticker.NullFormatter())
-    ax.set(xticks=range(3), xticklabels=[l for _, l in cols], xlim=(-0.5, 2.5),
-           ylabel="Noise SD (CHF of bid)", title="Noise per stage")
+def band(ax, x, y_by_sub, col, lw=1.1):
+    med = y_by_sub.median(1)
+    ax.fill_between(x, y_by_sub.quantile(0.25, 1), y_by_sub.quantile(0.75, 1), color=col,
+                    alpha=0.25, lw=0)
+    ax.plot(x, med, color=col, lw=lw)
+
+
+def perceptual_noise_panel(ax, nc):
+    w = nc.pivot(index="orientation", columns="subject", values="perceptual_deg")
+    band(ax, w.index, w, STAGE_COL["Perceptual"])
+    flat = nc.groupby("subject").perceptual_flat_deg.first().median()
+    ax.axhline(flat, color="0.45", lw=0.9, ls=(0, (2.5, 1.5)))
+    ax.text(178, flat * 1.08, "Flat prior", color="0.45", fontsize=6.5, ha="right",
+            va="bottom")
+    ax.set(xlabel="Orientation (deg)", ylabel="Noise SD (deg)", xticks=[0, 90, 180],
+           xlim=(0, 180), ylim=(0, None), title="Perceptual noise")
+
+
+def value_noise_panel(ax, nc):
+    for m in ("cdf", "inverse_cdf"):
+        w = nc.pivot(index="orientation", columns="subject", values=f"value_chf_{m}")
+        band(ax, w.index, w, MAP_COL[m])
+    ax.text(0.97, 0.97, "Aligned", color=MAP_COL["inverse_cdf"], fontsize=6.8, ha="right",
+            va="top", transform=ax.transAxes)
+    ax.text(0.97, 0.87, "Misaligned", color=MAP_COL["cdf"], fontsize=6.8, ha="right",
+            va="top", transform=ax.transAxes)
+    ax.set(xlabel="Orientation (deg)", ylabel="Noise SD (CHF)", xticks=[0, 90, 180],
+           xlim=(0, 180), ylim=(0, None), title="Value noise")
 
 
 def main():
@@ -255,8 +292,9 @@ def main():
     ad, ae, af, ag = (fig.add_subplot(gs[1, i]) for i in range(4))
     ladder(ad)
     prior_panel(ae, pc)
-    value_prior_panel(af)
-    noise_panel(ag)
+    nc = noise_curves()
+    perceptual_noise_panel(af, nc)
+    value_noise_panel(ag, nc)
     for ax, l in zip([ad, ae, af, ag], "defg"):
         letter(ax, l, x=-0.62 if l == "d" else -0.3)
     for ax in [ab, ac, ad, ae, af, ag]:

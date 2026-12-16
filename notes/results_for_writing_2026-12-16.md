@@ -9,7 +9,7 @@ mapped to the panel that shows it.
 | File | What it is |
 |---|---|
 | `/Users/gdehol/git/abstract_values/notes/figures/project_status_2026-12.pdf` | 7-page status booklet. Page 1 scoreboard, page 2 behaviour, page 3 V1 circle vs IPS line, page 4 quantile code, page 5 value-specific links, page 6 motor stage, page 7 figure plan and to-do list |
-| `/Users/gdehol/git/abstract_values/notes/figures/extended_cogmodel.pdf` | Extended Data figure on the cognitive model, panels a–g (below) |
+| `/Users/gdehol/git/abstract_values/notes/figures/extended_cogmodel.pdf` | Extended Data figure on the cognitive model: a model, b–c PPC, d LOO, e orientation prior, f perceptual noise (deg) by orientation, g value noise (CHF) by orientation per mapping |
 
 Scripts that make them:
 - `/Users/gdehol/git/abstract_values/abstract_values/visualize/figure_project_status.py`
@@ -78,13 +78,37 @@ The 23 orientations are equally frequent. Under both mappings, vertical (90°) m
 **Fitted orientation prior** (panel e): cardinal peaks at 0° and 90°, about twice as peaked as
 Bedi et al.'s fixed prior.
 
-**Noise per stage** (panel g; medians across participants, CHF of bid, n = 35):
+**Noise in stimulus units** (panels f–g; best model, n = 34, medians across participants):
 
-| Stage | Median noise (CHF of bid) |
-|---|---|
-| Perceptual | ≈ 0.6 |
-| Value | ≈ 1.4 |
-| Motor | ≈ 0.3 |
+The model's noises live in the efficient code's representational space. In stimulus units they
+depend on the orientation, and for value also on the mapping:
+
+- **Perceptual noise is small at the cardinals and large at the obliques.** In orientation space
+  it is SD_rep / prior(θ), so it is smallest where the fitted cardinal prior is dense.
+
+  | Orientation | Perceptual noise SD |
+  |---|---|
+  | 90° | 1.0° |
+  | 0° | 1.8° |
+  | 45° / 135° | about 5.5° |
+  | Same noise under a flat prior, for comparison | 2.4° |
+
+- **Value noise in CHF is proportional to the mapping's slope**: σ_rep / (40 p(v)). It is large
+  where a mapping is steep, because values are sparse there.
+
+  | Mapping | 45° / 135° | 0° / 90° |
+  |---|---|---|
+  | Aligned | 4.1 CHF | 0.5 CHF |
+  | Misaligned | 0.5 CHF | 3.4 CHF |
+
+- **Correction:** the earlier "perceptual ≈ 0.6 / value ≈ 1.4 / motor ≈ 0.3 CHF" summary measured
+  perceptual noise in representational units as if the prior were flat. With the fitted prior,
+  that is no longer the orientation noise; do not use those numbers.
+- **Motor noise:** about 0.3 CHF (motor-noise model, n = 35). It is not in the Extended Data
+  figure.
+- **This links to the misfit below:** under Aligned, both perceptual noise (large at the obliques)
+  and value noise (steep mapping there) peak at 45°/135°, which is where the model over-predicts
+  bid SD.
 
 **Known misfit (must be reported honestly, panel c):**
 - Under the Aligned mapping at 45° and 135°, the model predicts a bid SD of about 3.5 CHF; the
