@@ -101,6 +101,7 @@ def make_model(paradigm, model_name, grid_resolution, lapse_rate=0.01,
         raise ValueError(f"--value-tail needs a two-stage model, not {model_name}")
     if param != "kappa-sigma" and model_name not in ("sequential", "categorical"):
         raise ValueError(f"--param {param} needs a two-stage model, not {model_name}")
+    import abstract_values.cogmodels.design_mappings  # noqa: F401  registers fold45/fold0
     if model_name == "perception":
         from bauer.efficient_coding import EfficientPerceptionModel
         return EfficientPerceptionModel(paradigm, grid_resolution=grid_resolution,
