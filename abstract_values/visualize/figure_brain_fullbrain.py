@@ -67,6 +67,8 @@ def surf3d(ax, values, hemi, view, cmap, vmin, vmax, thr):
         vmin=vmin, vmax=vmax, threshold=thr * 0.999, bg_on_data=False, darkness=None,
         axes=ax, figure=ax.figure, colorbar=False, engine="matplotlib")
     ax.set_box_aspect(None, zoom=1.35)
+    for c in ax.collections:                         # 330k triangles: raster, not vector
+        c.set_rasterized(True)
     ax.set_axis_off()
 
 
