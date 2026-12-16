@@ -9,6 +9,7 @@
 # the core aprf / vonmises fits.
 #
 # Run ON THE LOGIN NODE (it only calls sbatch), from the repo root:
+#   ONLY='^(tsnr|crossnobis)$' bash ... 36    # resubmit only the matching steps
 #   bash abstract_values/prepare/slurm_jobs/backfill_late_subject.sh 36
 #   DRY_RUN=1 bash abstract_values/prepare/slurm_jobs/backfill_late_subject.sh 36
 #
@@ -55,6 +56,9 @@ echo "sub-$S: index $IDX of $N in aprf-session-shift"
 # slurmd re-fetch the user env and tasks get held ("user env retrieval failed").
 sb () {
     local name=$1; shift
+    # ONLY=<regex>: resubmit just the matching steps (e.g. after a partial failure);
+    # skipped steps print no id, so dependents of a skipped step start straight away.
+    if [ -n "${ONLY:-}" ] && ! [[ $name =~ $ONLY ]]; then echo ""; return; fi
     local envs=()
     while [ $# -gt 0 ] && [[ $1 =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; do envs+=("$1"); shift; done
     if [ "${DRY_RUN:-0}" = "1" ]; then
@@ -67,7 +71,13 @@ sb () {
     printf '%s\t%s\n' "$id" "$name" >> "$MANIFEST"
     echo "$id"
 }
-dep () { [ "${DRY_RUN:-0}" = "1" ] && { echo "--dependency=afterok:0"; return; }; echo "--dependency=afterok:$(IFS=:; echo "$*")"; }
+dep () {
+    local ids=() i
+    for i in "$@"; do [ -n "$i" ] && ids+=("$i"); done
+    [ ${#ids[@]} -eq 0 ] && return
+    [ "${DRY_RUN:-0}" = "1" ] && { echo "--dependency=afterok:0"; return; }
+    echo "--dependency=afterok:$(IFS=:; echo "${ids[*]}")"
+}
 
 # ── 1. masks ────────────────────────────────────────────────────────────────
 # Wang/Benson atlas ROIs, M1, value clusters (+LOSO), vmPFC aparc, permnull
@@ -265,8 +275,13 @@ export PEAKS
 PEAKS=$(IFS=';'; echo "${P[*]}")
 sb cf_peaks PARTICIPANT_LABEL=$S REPO=$CF_REPO $DMN --time=04:00:00 -c4 --mem=16G -o "$HOME/logs/bf${S}_cf_peaks_%j.txt" \
    --wrap "
-fail=0; IFS=';' read -ra PS <<< \"\$PEAKS\"
-for p in \"\${PS[@]}\"; do echo \"=== \$p\"; env \$p bash $CFJ/peaks.sh || fail=1; done; exit \$fail" > /dev/null
+fail=0
+while IFS= read -r p; do
+  [ -n \"\$p\" ] || continue; echo \"=== \$p\"; env \$p bash $CFJ/peaks.sh || fail=1
+done <<EOF
+\$(printf '%s\n' \"\$PEAKS\" | tr ';' '\n')
+EOF
+exit \$fail" > /dev/null
 unset PEAKS
 for sm in 0 1; do
     sb "tuncon_$sm" PARTICIPANT_LABEL=$S SMOOTHED=$sm REPO=$CF_REPO $DM \
