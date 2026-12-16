@@ -63,6 +63,8 @@ PTAIL="${PTAIL:-}"
 MTAIL="${MTAIL:-}"
 # VTAIL=1: heavy-tailed (variable-precision) value-representation noise.
 VTAIL="${VTAIL:-}"
+# NOISEMAP=perceptual|value: that noise free per mapping (swap test, noise_per_mapping.py).
+NOISEMAP="${NOISEMAP:-}"
 # COVARIATES=<tsv>: subject-level covariates on share and total noise (total-share only);
 # COV_COLS="v1_ori ips_val fd" picks the columns.
 COVARIATES="${COVARIATES:-}"
@@ -138,5 +140,6 @@ PYTHONUNBUFFERED=1 $HOME/data/conda/envs/bauer_cuda/bin/python -u \
     ${PTAIL:+--perceptual-tail} \
     ${MTAIL:+--motor-tail} \
     ${VTAIL:+--value-tail} \
+    ${NOISEMAP:+--noise-per-mapping $NOISEMAP} \
     ${COVARIATES:+--covariates "$COVARIATES" --covariate-cols $COV_COLS} \
     --out-dir "$OUTDIR"

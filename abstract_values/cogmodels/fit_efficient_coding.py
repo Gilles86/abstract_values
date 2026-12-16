@@ -94,7 +94,9 @@ def make_model(paradigm, model_name, grid_resolution, lapse_rate=0.01,
                param="kappa-sigma", value_kernel="cell", cardinal_peak_width=0.0,
                fit_mapping_shrinkage=False, fit_mapping_offsets=False, fit_lapse=False,
                offset_group_mean=False, perceptual_tail=False, motor_tail=False,
-               value_tail=False):
+               value_tail=False, noise_per_mapping=None):
+    if noise_per_mapping and model_name not in ("sequential", "categorical"):
+        raise ValueError(f"--noise-per-mapping needs a two-stage model, not {model_name}")
     if value_tail and model_name not in ("sequential", "categorical"):
         raise ValueError(f"--value-tail needs a two-stage model, not {model_name}")
     if param != "kappa-sigma" and model_name not in ("sequential", "categorical"):
@@ -130,6 +132,9 @@ def make_model(paradigm, model_name, grid_resolution, lapse_rate=0.01,
         if param in ("total-share", "total-share-mix"):
             from abstract_values.cogmodels.reparam import with_total_share
             cls = with_total_share(cls, mixture=param == "total-share-mix")
+        if noise_per_mapping:
+            from abstract_values.cogmodels.noise_per_mapping import with_noise_per_mapping
+            cls = with_noise_per_mapping(cls, noise_per_mapping)
         return cls(paradigm, grid_resolution=grid_resolution,
                    perceptual_prior=perceptual_prior,
                    lapse_rate=lapse_rate,
@@ -159,7 +164,8 @@ def subject_parameters(idata, paradigm, model_name):
     for par in ("kappa_r", "sigma_rep", "total_noise", "perceptual_share",
                 "share_high_prob",
                 "sigma_motor", "prior_weight", "cardinal_peak", "mapping_shrinkage",
-                "lapse", "perceptual_tail", "motor_tail", "value_tail", *fourier):
+                "lapse", "perceptual_tail", "motor_tail", "value_tail",
+                "perceptual_log_ratio", "value_log_ratio", *fourier):
         cands = [v for v in post.data_vars if v == par or v.startswith(f"{par}_subject")]
         if not cands:
             continue
@@ -299,6 +305,10 @@ def main():
                         "(1 - lambda) G + lambda * (the straight line from 2 CHF at 0 deg "
                         "to 42 CHF at 180 deg). Bias toward the line without extra noise. "
                         "Tag '_shrink'.")
+    p.add_argument("--noise-per-mapping", choices=["perceptual", "value"], default=None,
+                   help="Swap test: one noise free per mapping (log SD ratio Aligned / "
+                        "Misaligned per participant, hierarchical); see "
+                        "cogmodels/noise_per_mapping.py. Tag '_pnoisemap' / '_vnoisemap'.")
     p.add_argument("--fit-mapping-offsets", action="store_true",
                    help="Free offset (CHF) per subject x mapping x stimulus orientation on "
                         "the internal mapping -- a learned look-up table with persistent "
@@ -362,7 +372,7 @@ def main():
                                             else False),
                        fit_lapse=a.fit_lapse, offset_group_mean=a.offset_group_mean,
                        perceptual_tail=a.perceptual_tail, motor_tail=a.motor_tail,
-                       value_tail=a.value_tail)
+                       value_tail=a.value_tail, noise_per_mapping=a.noise_per_mapping)
 
     model.group_sd_dist = a.group_sd_dist
     if a.covariates:
@@ -430,6 +440,8 @@ def main():
         tag += "_mtail"
     if a.value_tail:
         tag += "_vtail"
+    if a.noise_per_mapping:
+        tag += "_" + a.noise_per_mapping[0] + "noisemap"
     if a.covariates:
         tag += "_cov-" + "-".join(c.replace("_", "") for c in a.covariate_cols)
     nc = out / f"efficient_coding_{tag}_trace.nc"
@@ -445,7 +457,7 @@ def main():
         fit_mapping_offsets=(a.offset_basis if a.fit_mapping_offsets else ""),
         fit_lapse=int(a.fit_lapse), offset_group_mean=int(a.offset_group_mean),
         perceptual_tail=int(a.perceptual_tail), motor_tail=int(a.motor_tail),
-        value_tail=int(a.value_tail),
+        value_tail=int(a.value_tail), noise_per_mapping=a.noise_per_mapping or "",
         covariates=(a.covariates or ""), covariate_cols=",".join(a.covariate_cols))
     idata.to_netcdf(str(nc))
     print(f"\nWrote {nc}")
