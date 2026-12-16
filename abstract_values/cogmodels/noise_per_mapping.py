@@ -76,11 +76,13 @@ class NoisePerMappingMixin:
 
         out = {k: (v if k in NON_SUBJECT_INPUTS else v[ps_sub]) for k, v in mi.items()}
         if self.noise_stage == "perceptual":
-            # SD ~ kappa^-1/2, so SD * e^(s d) is kappa * e^(-2 s d); re-saturate at
-            # the same ceiling the total-share parameterisation uses.
+            # SD ~ kappa^-1/2, so SD * e^(s d) is kappa * e^(-2 s d). kappa_r arrives
+            # saturated (k_sat tanh(raw / k_sat), reparam.py): undo that, shift, and
+            # saturate once, so d = 0 reproduces the shared-noise model exactly.
             from bauer.efficient_coding import max_resolvable_kappa
             k_sat = 1.5 * max_resolvable_kappa(self.grid_resolution)
-            k = out["kappa_r"] * pt.exp(-2.0 * sign * d)
+            frac = pt.clip(out["kappa_r"] / k_sat, 0.0, 1.0 - 1e-9)
+            k = k_sat * pt.arctanh(frac) * pt.exp(-2.0 * sign * d)
             out["kappa_r"] = k_sat * pt.tanh(k / k_sat)
         else:
             out["sigma_rep"] = out["sigma_rep"] * pt.exp(sign * d)
