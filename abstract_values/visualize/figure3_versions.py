@@ -121,21 +121,21 @@ def _bar(ax, x, y, theta, L, col, lw=0.9):
 def ring_icon(ax):
     """Orientations on a closed ring: 0 and 180 deg meet."""
     ax.set_axis_off()
-    ax.set(xlim=(-1.5, 1.5), ylim=(-1.5, 1.5), aspect="equal")
+    ax.set(xlim=(-1.45, 1.45), ylim=(-1.45, 1.45), aspect="equal")
     a = np.linspace(0, 2 * np.pi, 100)
-    ax.plot(np.cos(a), np.sin(a), color=C_V1, lw=0.7, alpha=0.6)
-    for th in np.arange(0, 180, 22.5):
+    ax.plot(np.cos(a), np.sin(a), color=C_V1, lw=0.8, alpha=0.5, zorder=1)
+    for th in np.arange(0, 180, 30):
         p = np.pi / 2 - np.deg2rad(2 * th)
-        _bar(ax, np.cos(p), np.sin(p), th, 0.55, C_V1)
+        gabor_at(ax, np.cos(p), np.sin(p), th, 0.36, C_V1)
 
 
 def line_icon(ax):
     """Orientations on an open line: 0 and 180 deg at opposite ends."""
     ax.set_axis_off()
-    ax.set(xlim=(-0.3, 4.3), ylim=(-0.5, 0.5))
-    ax.plot([0, 4], [0, 0], color=C_IPS, lw=0.7, alpha=0.6)
+    ax.set(xlim=(-0.5, 4.5), ylim=(-0.5, 0.5), aspect="equal")
+    ax.plot([0, 4], [0, 0], color=C_IPS, lw=0.8, alpha=0.5, zorder=1)
     for k, th in enumerate(np.linspace(0, 180, 5)):
-        _bar(ax, k, 0, th, 0.7, C_IPS)
+        gabor_at(ax, k, 0, th, 0.4, C_IPS)
 
 
 def circle_vs_line(fig):
@@ -173,8 +173,8 @@ def circle_vs_line(fig):
     for y, va, txt, col in ((hi - 0.15, "top", "Circle\nfits better", C_V1),
                             (lo + 0.1, "bottom", "Line\nfits better", C_IPS)):
         ax.text(-1.85, y, txt, color=col, fontsize=5.8, ha="left", va=va, linespacing=1.0)
-    ring_icon(ax_in(fig, 3.97, 3.12, 0.32, 0.32))
-    line_icon(ax_in(fig, 3.95, 2.7, 0.36, 0.16))
+    ring_icon(ax_in(fig, 3.96, 3.05, 0.38, 0.38))
+    line_icon(ax_in(fig, 3.93, 2.6, 0.48, 0.12))
     despine(ax)
     title(fig, "The circular code fades from V1 to IPS", 4.05, 4.06)
     letter(fig, "b", 3.55, 4.3)
@@ -259,12 +259,26 @@ def orient(Y, oris, roi):
     return Y / np.abs(Y).max()
 
 
+_GAB = {}
+
+
+def _gabor_img(ori, n=128):
+    """Grating glyph: ~2.5 cycles, soft Gaussian envelope, mid-grey surround, round aperture."""
+    if ori not in _GAB:
+        y, x = np.mgrid[1:-1:n * 1j, -1:1:n * 1j]
+        t = np.deg2rad(ori)
+        u = x * np.cos(t) - y * np.sin(t)          # PsychoPy: 0 deg = vertical bars
+        env = np.exp(-(x ** 2 + y ** 2) / (2 * 0.42 ** 2))
+        lum = 0.62 + 0.36 * env * np.cos(2 * np.pi * 1.25 * u)
+        a = np.clip((1 - np.hypot(x, y)) / 0.05, 0, 1)
+        _GAB[ori] = np.dstack([lum, lum, lum, a])
+    return _GAB[ori]
+
+
 def gabor_at(ax, x, y, ori, size, edge):
-    from abstract_values.visualize.figure1_versions import grating
-    g, al = grating(n=60, ori=ori, sf=3.2)
-    ax.imshow(g, cmap="gray", vmin=0, vmax=1, alpha=al,
-              extent=(x - size, x + size, y - size, y + size), zorder=4, interpolation="bilinear")
-    ax.add_patch(Circle((x, y), size * 0.98, fc="none", ec=edge, lw=0.7, zorder=5))
+    ax.imshow(_gabor_img(ori), extent=(x - size, x + size, y - size, y + size), zorder=4,
+              interpolation="antialiased")
+    ax.add_patch(Circle((x, y), size, fc="none", ec=edge, lw=0.6, zorder=5))
 
 
 def mds_panel(fig):
@@ -274,32 +288,42 @@ def mds_panel(fig):
     idx = (e[e.orientation.isin(ends)].groupby(["subject", "roi"]).d_rel.mean()
            - e[~e.orientation.isin(ends | {90.0})].groupby(["subject", "roi"]).d_rel.mean()
            ).unstack().dropna()
-    p = stats.wilcoxon(idx["IPS"] - idx["V1"]).pvalue
+    p_ends = stats.wilcoxon(idx["IPS"] - idx["V1"]).pvalue
+    v = pd.read_csv(A3 / "ips_vs_v1.tsv", sep="\t")
+    p_90 = v[(v["index"] == "GDI") & (v.roi == "IPS")].wilcoxon_p.iloc[0]
+    arrow = dict(arrowstyle="-|>", lw=0.5, color="0.3", mutation_scale=5, shrinkB=6)
     for k, (roi, col, lab) in enumerate((("V1", C_V1, "V1"), ("IPS", C_IPS, "IPS0–5"))):
-        ax = ax_in(fig, 0.15 + k * 1.65, 0.2, 1.45, 1.45)
+        ax = ax_in(fig, 0.1 + k * 1.7, 0.05, 1.6, 1.38)
         ax.set_axis_off()
         Y = orient(Ys[roi], oris, roi)
         ax.plot(Y[:, 0], Y[:, 1], color=col, lw=0.8, alpha=0.5, zorder=2)
         ax.plot(Y[[-1, 0], 0], Y[[-1, 0], 1], color="0.3", lw=0.8, ls=(0, (2, 1.5)), zorder=2)
         for (x, y), o in zip(Y, oris):
-            gabor_at(ax, x, y, o, 0.085, col)
-        for o, dx, dy in ((7.5, 0.02 if roi == "V1" else -0.05, 0.18 if roi == "V1" else -0.2), (172.5, 0.1, -0.2), (90, 0, 0.19)):
-            i = np.argmin(np.abs(oris - o))
-            ax.text(Y[i, 0] + dx, Y[i, 1] + dy, f"{o:g}°", fontsize=5.6, ha="center",
-                    va="center", color="0.25")
-        ax.set(xlim=(-1.2, 1.2), ylim=(-1.25, 1.2), aspect="equal")
-        ax.text(0.0, 0.97, lab, transform=ax.transAxes, color=col, fontsize=7, ha="left",
+            gabor_at(ax, x, y, o, 0.075, col)
+        i0, i1, i90 = (int(np.argmin(np.abs(oris - o))) for o in (7.5, 172.5, 90))
+        if roi == "V1":
+            m = (Y[i0] + Y[i1]) / 2
+            ax.annotate("Ends meet", xy=m, xytext=(m[0] + 0.05, m[1] - 0.33), fontsize=5.8,
+                        ha="center", va="center", color="0.2", arrowprops=arrow)
+            ax.text(Y[i90, 0], Y[i90, 1] + 0.16, "90°", fontsize=5.6, ha="center",
+                    color="0.3")
+        else:
+            ax.text(Y[i0, 0] - 0.12, Y[i0, 1], "7.5°", fontsize=5.6, ha="right", color="0.3",
+                    va="center")
+            ax.text(Y[i1, 0] + 0.12, Y[i1, 1], "172.5°", fontsize=5.6, ha="left",
+                    color="0.3", va="center")
+            ax.text(Y[i0, 0] - 0.1, Y[i0, 1] + 0.3,
+                    f"Ends far\napart {stars(p_ends)}", fontsize=5.8, ha="center",
+                    va="center", color="0.2")
+            ax.annotate(f"90° stands\nout {stars(p_90)}", xy=Y[i90],
+                        xytext=(Y[i90, 0] + 0.62, Y[i90, 1] - 0.02), fontsize=5.8,
+                        ha="left", va="center", color="0.2", arrowprops=arrow)
+        ax.set(xlim=(-1.25, 1.25), ylim=(-1.15, 1.25), aspect="equal")
+        ax.text(0.0, 1.0, lab, transform=ax.transAxes, color=col, fontsize=7, ha="left",
                 va="top", **BOLD)
-    # key for the seam
-    kx = ax_in(fig, 0.9, 0.08, 1.9, 0.14)
-    kx.set_axis_off()
-    kx.set(xlim=(0, 1), ylim=(0, 1))
-    kx.plot([0.0, 0.1], [0.5, 0.5], color="0.3", lw=0.8, ls=(0, (2, 1.5)))
-    kx.text(0.13, 0.5, f"172.5° to 7.5°: far apart in IPS {stars(p)}", fontsize=5.8,
-            va="center", color="0.25")
     title(fig, "Pattern geometry: a ring in V1, an open line in IPS", 0.17, 1.68)
     letter(fig, "c", 0.0, 1.92)
-    print("c: ends index IPS - V1 wilcoxon p =", p, "n =", len(idx))
+    print("c: ends p =", p_ends, "90 p =", p_90, "n =", len(idx))
 
 
 # ------------------------------------------------------------------ d

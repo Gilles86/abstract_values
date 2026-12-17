@@ -83,7 +83,7 @@ def outlines(width=3):
 
 def colours(ori, edge, show_left, show_right, which):
     curv = cortex.db.get_surfinfo(SUBJ, smooth=20).data
-    base = (0.86 - 0.10 * np.tanh(curv / 0.12))[:, None] * np.ones(3)
+    base = (0.53 - 0.11 * np.tanh(curv / 0.04))[:, None] * np.ones(3)   # standard two-tone
     if which == "pretty":
         x = np.nan_to_num(ori)
         a = np.clip((x - A0) / (A1 - A0), 0, 1)[:, None]
@@ -124,7 +124,7 @@ JS = """
     viewer.loaded.done(function () {
       var p = 'surface.%(subj)s.';
       viewer.ui.set(p + 'unfold', 0.5);
-      viewer.ui.set(p + 'specularity', 0.05);
+      viewer.ui.set(p + 'specularity', 0.0);
       try { viewer.renderer.setClearColor(0xffffff, 1); } catch (e) {}
       viewer.setData('pretty'); viewer.schedule();
       setTimeout(function () { shoot(0); }, 3000);
