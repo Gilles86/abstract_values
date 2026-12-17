@@ -39,6 +39,7 @@ ENDS = DATA / "fig3_ends_profile.tsv"
 BOLD = dict(fontfamily="Arial", fontweight="bold")
 W, H = 7.25, 4.35
 C_V1, C_IPS = "#3B5BA5", "#8172B2"
+C_VAL = "#C44E52"
 MAP_COL, MAP_LABEL = ps.MAP_COL, ps.MAP_LABEL
 ROIS_Q = ps.ROIS_Q
 EARLY, IPS = ["BensonV1", "BensonV2", "BensonV3"], ["IPS0", "IPS12", "IPS345"]
@@ -332,7 +333,7 @@ def ninety_panel(fig):
     ig = ig[ig.kind == "crossnobis"]
     rois = [("V1", "V1"), ("V2V3", "V2/V3"), ("IPS0", "IPS0"), ("IPS12", "IPS1–2"),
             ("IPS345", "IPS3–5")]
-    ax = ax_in(fig, 4.35, 0.45, 2.8, 1.15)
+    ax = ax_in(fig, 4.3, 0.45, 1.95, 1.15)
     ax.axhline(1, color="0.7", lw=0.6, ls="--", zorder=0)
     for j, (r, _) in enumerate(rois):
         for k, mp in enumerate(["inverse_cdf", "cdf"]):
@@ -346,12 +347,32 @@ def ninety_panel(fig):
     ax.text(2, 3.47, f"IPS vs V1 {stars(p)}", ha="center", va="bottom", fontsize=6)
     ax.text(-0.35, 2.75, "Aligned", color=MAP_COL["inverse_cdf"], fontsize=6, va="center")
     ax.text(-0.35, 2.5, "Misaligned", color=MAP_COL["cdf"], fontsize=6, va="center")
-    ax.text(4.45, 0.45, "Same under both mappings (a value code predicts ~100× apart)",
-            fontsize=5.6, color="0.35", ha="right", va="bottom")
-    ax.set_xticks(range(len(rois)), [l for _, l in rois], fontsize=6.3)
+    ax.set_xticks(range(len(rois)), [l for _, l in rois], fontsize=5.8)
     ax.set(xlim=(-0.5, len(rois) - 0.5), ylim=(0.4, 3.75), yticks=[1, 2, 3],
            ylabel="90° to others / rest")
     despine(ax)
+    # inset: Misaligned / Aligned ratio of how far 90 deg stands apart, vs a value code
+    mt = pd.read_csv(A3 / "mapping_test.tsv", sep="\t")
+    mt = mt[mt.kind == "crossnobis"]
+    bx = ax_in(fig, 6.62, 0.45, 0.5, 1.15)
+    bx.set_yscale("log")
+    pred = mt.value_code_pred.iloc[0]
+    bx.axhline(pred, color=C_VAL, lw=0.8, ls=(0, (3, 1.5)))
+    bx.axhline(1, color="0.7", lw=0.6, ls="--", zorder=0)
+    bx.text(1.45, pred * 1.35, "Value code", color=C_VAL, fontsize=5.8, ha="right",
+            va="bottom")
+    for j, (r, lab) in enumerate((("V1", "V1"), ("IPS", "IPS"))):
+        row = mt[mt.roi == r].iloc[0]
+        col = C_V1 if r == "V1" else C_IPS
+        bx.plot([j, j], [max(row.lo, 0.2), row.hi], color=col, lw=1.0)
+        bx.plot(j, row.ratio_cdf_over_inv, "o", color=col, mec="k", mew=0.5, ms=4)
+    bx.set_xticks([0, 1], ["V1", "IPS"], fontsize=5.8)
+    bx.set_yticks([1, 10, 100], ["1", "10", "100"])
+    bx.yaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
+    bx.set(xlim=(-0.6, 1.6), ylim=(0.2, 400), ylabel="Misaligned / Aligned")
+    despine(bx)
+    fig.text(6.87 / W, 1.62 / H, "Same under\nboth mappings", fontsize=6, ha="center",
+             va="bottom", linespacing=1.0)
     title(fig, "90° stands apart: a category in orientation, not value", 4.35, 1.68)
     letter(fig, "d", 3.75, 1.92)
 
