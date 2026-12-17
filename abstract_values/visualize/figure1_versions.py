@@ -490,14 +490,9 @@ def place_image(ax, img, x, y, w, z=2):
     ax.imshow(img, extent=(x, x + w, y, y + h), zorder=z, interpolation="antialiased")
     return h, None
 
-# =========================================================================== version A
-def version_A():
-    """Rendered inflated hemisphere, Cisek-style floating code insets."""
-    cv = Canvas(5.1)
+# ================================================ versions A and B, read left to right
+def top_strip(cv, curves, T):
     ax = cv.ax
-    curves = mapping_curves()
-    T = cv.h - 0.03
-    # ---- top strip: task, mappings
     cv.letter("a", 0.0, T)
     cv.title(0.16, T - 0.01, "Task")
     at = cv.axes(0.12, T - 1.08, 1.85, 0.8)
@@ -516,166 +511,108 @@ def version_A():
     mapping_key(ax, 4.42, T - 1.0)
     example_key(ax, 5.62, T - 1.0)
 
-    # ---- main schematic
-    top = 3.47
+
+def left_to_right(kind):
+    """Brain mirrored so the occipital pole is on the left: stimulus -> V1 -> IPS -> M1 ->
+    bid runs left to right, the order the figure is read in."""
+    import matplotlib.patheffects as pe
+    halo = [pe.withStroke(linewidth=1.7, foreground="white")]
+    cv = Canvas(5.5)
+    ax = cv.ax
+    curves = mapping_curves()
+    T = cv.h - 0.03
+    top_strip(cv, curves, T)
+    top = 3.97
     cv.letter("c", 0.0, top)
     cv.title(0.16, top - 0.01, "Each station codes its own space efficiently: a ring in V1 "
              "becomes a line in IPS")
-    img, pts = load_render()
-    bw = 2.9
-    bx, by = 1.9, 0.1
-    bh, _ = place_image(ax, img, bx, by, bw)
-    Pin = {k: (bx + v[0] * bw, by + v[1] * bh) for k, v in pts.items()}
-    Pin["V1"] = (bx + 0.975 * bw, by + 0.2 * bh)   # V1: a sliver at the occipital pole
 
-    path = [(Pin["V1"][0] - 0.03, Pin["V1"][1] + 0.02),
-            (Pin["IPS0"][0] - 0.12, Pin["IPS0"][1] - 0.05),
-            (Pin["IPS1-2"][0] - 0.2, Pin["IPS1-2"][1] - 0.03),
-            (Pin["IPS3-5"][0] - 0.4, Pin["IPS3-5"][1] - 0.1),
-            (Pin["M1 hand"][0] + 0.15, Pin["M1 hand"][1] - 0.18)]
-    fat_arrow(ax, path, 0.05, 0.14, [C_V1, C_IPS["IPS1-2"], C_IPS["IPS3-5"], C_M1],
-              alpha=0.85, headlen=0.17, head=1.9, z=5)
-    import matplotlib.patheffects as pe
-    halo = [pe.withStroke(linewidth=1.6, foreground="white")]
-    for k, dx in (("IPS0", 0.16), ("IPS1-2", 0.16), ("IPS3-5", 0.15)):
-        ax.text(Pin[k][0] + dx, Pin[k][1], k.replace("-", "–"), fontsize=5.5,
-                color=C_IPS[k] if k != "IPS0" else "#B46A9C", va="center", zorder=7,
-                path_effects=halo, **BOLD)
+    if kind == "A":
+        img, pts = load_render()
+        img = img[:, ::-1]
+        bw, bx, by = 2.9, 2.35, 0.05
+        bh, _ = place_image(ax, img, bx, by, bw)
+        P = {k: np.array((bx + (1 - v[0]) * bw, by + v[1] * bh)) for k, v in pts.items()}
+        P["V1"] = np.array((bx + 0.025 * bw, by + 0.2 * bh))
+        path = [P["V1"] + (0.03, 0.02), P["IPS0"] + (0.12, -0.05),
+                P["IPS1-2"] + (0.2, -0.03), P["IPS3-5"] + (0.4, -0.1),
+                P["M1 hand"] + (-0.15, -0.18)]
+        fat_arrow(ax, path, 0.05, 0.14, [C_V1, C_IPS["IPS1-2"], C_IPS["IPS3-5"], C_M1],
+                  alpha=0.85, headlen=0.17, head=1.9, z=5)
+        for k in ("IPS0", "IPS1-2", "IPS3-5"):
+            ax.text(P[k][0] - 0.14, P[k][1], k.replace("-", "–"), fontsize=5.5,
+                    color=C_IPS[k] if k != "IPS0" else "#B46A9C", va="center", ha="right",
+                    zorder=7, path_effects=halo, **BOLD)
+        note = "Left hemisphere, mirrored;\ninflated (fsaverage)"
+    else:
+        img, Wd, H = drawn_brain()
+        img = img[:, ::-1]
+        bw, bx, by = 3.3, 2.3, 0.05
+        bh, _ = place_image(ax, img, bx, by, bw)
+        P = {k: np.array((bx + (1 - v[0]) * bw, by + v[1] * bw)) for k, v in NIH_PTS.items()}
+        path = [P["V1"] + (0.04, 0.14), P["IPS0"] + (-0.06, 0.24), P["IPS1-2"] + (0.0, 0.27),
+                P["IPS3-5"] + (0.15, 0.24), P["M1 hand"] + (-0.08, 0.08)]
+        fat_arrow(ax, path, 0.05, 0.15, [C_V1, C_IPS["IPS0"], C_IPS["IPS1-2"],
+                                         C_IPS["IPS3-5"], C_M1],
+                  alpha=0.6, headlen=0.2, head=1.7, z=5)
+        lab = dict(fontsize=5.5, zorder=7, path_effects=halo, ha="center", va="top", **BOLD)
+        ax.text(P["IPS0"][0] - 0.12, P["IPS0"][1] - 0.06, "IPS0", color="#B46A9C", **lab)
+        ax.text(P["IPS1-2"][0], P["IPS1-2"][1] - 0.08, "IPS1–2", color=C_IPS["IPS1-2"], **lab)
+        ax.text(P["IPS3-5"][0] + 0.1, P["IPS3-5"][1] - 0.08, "IPS3–5", color=C_IPS["IPS3-5"],
+                **lab)
+        note = "Drawing: NIAID NIH BioArt (public domain)"
 
-    # visual input
+    # stimulus (far left) -> V1
     g, a = grating()
-    gx, gy = 5.3, 0.3
+    gx, gy = 0.55, 0.42
     ax.imshow(np.dstack([g, g, g, a]), extent=(gx - 0.2, gx + 0.2, gy - 0.2, gy + 0.2),
               zorder=6)
-    ax.add_patch(FancyArrowPatch((gx - 0.22, gy + 0.02), (Pin["V1"][0] + 0.05, Pin["V1"][1] - 0.03),
+    ax.text(gx + 0.26, gy, "Gabor", ha="left", va="center", fontsize=6)
+    ax.add_patch(FancyArrowPatch((gx + 0.62, gy), P["V1"] + (-0.05, -0.04),
                                  arrowstyle="-|>", mutation_scale=7, lw=0.7, color="k",
-                                 connectionstyle="arc3,rad=-0.25", zorder=6))
-    ax.text(gx + 0.25, gy, "Visual\ninput", ha="left", va="center", fontsize=6,
-            linespacing=1.1)
+                                 connectionstyle="arc3,rad=0.15", zorder=6))
 
-    # V1 inset (right)
-    a1 = cv.axes(5.68, 0.42, 1.4, 1.4, z=12)
+    # V1 inset (left)
+    a1 = cv.axes(0.2, 0.95, 1.4, 1.4, z=12)
     blank(a1, (-1.95, 1.95), (-1.95, 1.95))
     draw_ring(a1)
-    cv.title(6.38, 2.33, "V1", col=C_V1, ha="center")
-    ax.text(6.38, 2.17, "Orientation on a ring;\nunits dense at the cardinals",
-            ha="center", va="top", fontsize=6, color=C_V1, linespacing=1.15)
-    leader(ax, Pin["V1"], (5.92, 0.8))
+    cv.title(0.9, 2.82, "V1: orientation", col=C_V1, ha="center")
+    ax.text(0.9, 2.66, "A ring; units dense\nat the cardinals", ha="center", va="top",
+            fontsize=6, color=C_V1, linespacing=1.15)
+    leader(ax, P["V1"], (1.5, 1.45))
 
-    # IPS inset (upper right)
-    a2 = cv.axes(4.9, 2.45, 2.1, 0.92, z=12)
+    # IPS inset (above the brain, middle)
+    a2 = cv.axes(2.45, 2.83, 2.1, 0.92, z=12)
     a2.set(xlim=(-11, 44), ylim=(-0.85, 2.4))
     a2.axis("off")
     draw_line(a2, "cdf", curves, y0=1.25, h=0.95)
     draw_line(a2, "inverse_cdf", curves, y0=0.0, h=0.95)
-    value_axis(a2, -0.35, label=None, tick=0.1)
-    a2.text(43.5, -0.5, "CHF", ha="left", va="top", fontsize=6)
-    cv.title(4.6, 3.22, "IPS", col=C_IPSL, ha="right")
-    ax.text(4.6, 3.05, "Value on an ordered line;\nunits dense where the\nsession's "
-            "values are dense", ha="right", va="top", fontsize=6, color=C_IPSL,
-            linespacing=1.15)
-    leader(ax, Pin["IPS1-2"], (5.25, 2.5))
+    value_axis(a2, -0.35, label=None, tick=0.1, fs=5.8)
+    a2.text(43.5, -0.5, "CHF", ha="left", va="top", fontsize=5.8)
+    cv.title(4.85, 3.7, "IPS: value", col=C_IPSL, ha="left")
+    ax.text(4.85, 3.53, "An ordered line; units\ndense where the session's\nvalues are dense",
+            ha="left", va="top", fontsize=6, color=C_IPSL, linespacing=1.15)
+    leader(ax, P["IPS1-2"], (3.55, 2.86))
 
-    # M1 inset (upper left)
-    a3 = cv.axes(0.2, 2.1, 1.5, 0.6, z=12)
-    blank(a3, (-0.1, 1.25), (-0.4, 0.4))
-    draw_slider(a3, bids={m: ori_to_val(m, EX_ORI, curves) for m in MAPS})
-    cv.title(0.85, 3.0, "M1 hand", col=C_M1, ha="center")
-    ax.text(0.85, 2.83, "Moves the slider", ha="center", va="top", fontsize=6, color=C_M1)
-    leader(ax, Pin["M1 hand"], (1.68, 2.4))
-    ax.text(0.2, 0.15, "Left hemisphere,\ninflated (fsaverage)", fontsize=5.6, color=GREY,
-            va="bottom", linespacing=1.15)
-    cv.save("A")
-
-# =========================================================================== version B
-def version_B():
-    """Drawn brain, Cisek style: one picture with regions, stream arrow and code insets."""
-    import matplotlib.patheffects as pe
-    halo = [pe.withStroke(linewidth=1.8, foreground="white")]
-    cv = Canvas(4.75)
-    ax = cv.ax
-    curves = mapping_curves()
-    T = cv.h - 0.03
-    # ---- left column: task and mappings
-    cv.letter("a", 0.0, T)
-    cv.title(0.16, T - 0.01, "Task")
-    at = cv.axes(0.08, T - 1.08, 1.8, 0.82)
-    blank(at, (-0.02, 2.36), (-0.3, 0.76))
-    draw_task(at)
-    cv.letter("b", 0.0, T - 1.38)
-    cv.title(0.16, T - 1.39, "Two value mappings")
-    ab = cv.graph(0.42, T - 2.55, 1.25)
-    draw_mappings(ab, curves)
-    ax.text(0.16, T - 2.98, "One mapping per session. Values\nare dense at the obliques "
-            "(Misaligned)\nor at the cardinals (Aligned).", fontsize=5.8, color=GREY,
-            va="top", linespacing=1.2)
-    mapping_key(ax, 0.16, T - 3.55)
-    example_key(ax, 0.1, T - 3.85)
-
-    # ---- the integrated schematic
-    cv.letter("c", 2.12, T)
-    cv.title(2.28, T - 0.01, "From a ring to a line along the dorsal stream")
-    img, Wd, H = drawn_brain()
-    bw = 3.3
-    bx, by = 2.45, 0.02
-    bh, _ = place_image(ax, img, bx, by, bw)
-    asp = H / Wd
-    Pin = {k: (bx + v[0] * bw, by + v[1] / asp * bh) for k, v in NIH_PTS.items()}
-
-    v1, i0, i12, i35, m1 = (np.array(Pin[k]) for k in ("V1", "IPS0", "IPS1-2", "IPS3-5",
-                                                        "M1 hand"))
-    path = [v1 + (-0.04, 0.14), i0 + (0.06, 0.24), i12 + (0.0, 0.27), i35 + (-0.15, 0.24),
-            m1 + (0.08, 0.08)]
-    fat_arrow(ax, path, 0.05, 0.15, [C_V1, C_IPS["IPS0"], C_IPS["IPS1-2"], C_IPS["IPS3-5"],
-                                     C_M1], alpha=0.6, headlen=0.2, head=1.7, z=5)
-    lab = dict(fontsize=5.5, zorder=7, path_effects=halo, ha="center", va="top", **BOLD)
-    ax.text(i0[0] + 0.12, i0[1] - 0.06, "IPS0", color="#B46A9C", **lab)
-    ax.text(i12[0], i12[1] - 0.08, "IPS1–2", color=C_IPS["IPS1-2"], **lab)
-    ax.text(i35[0] - 0.1, i35[1] - 0.08, "IPS3–5", color=C_IPS["IPS3-5"], **lab)
-
-    # visual input entering at the back
-    g, a = grating()
-    gx, gy = 6.55, 0.42
-    ax.imshow(np.dstack([g, g, g, a]), extent=(gx - 0.2, gx + 0.2, gy - 0.2, gy + 0.2),
-              zorder=6)
-    ax.add_patch(FancyArrowPatch((gx - 0.22, gy + 0.05), (v1[0] + 0.03, v1[1] - 0.08),
-                                 arrowstyle="-|>", mutation_scale=7, lw=0.7, color="k",
-                                 connectionstyle="arc3,rad=-0.3", zorder=6))
-    ax.text(gx + 0.25, gy, "Gabor", ha="left", va="center", fontsize=6)
-
-    # V1 inset (right)
-    a1 = cv.axes(5.8, 0.95, 1.35, 1.35, z=12)
-    blank(a1, (-1.95, 1.95), (-1.95, 1.95))
-    draw_ring(a1)
-    cv.title(6.47, 2.72, "V1: orientation", col=C_V1, ha="center")
-    ax.text(6.47, 2.56, "A ring; units dense\nat the cardinals", ha="center", va="top",
-            fontsize=6, color=C_V1, linespacing=1.15)
-    leader(ax, v1, (6.1, 1.4))
-
-    # IPS inset (top)
-    a2 = cv.axes(4.0, 2.95, 2.15, 1.0, z=12)
-    a2.set(xlim=(-11, 44), ylim=(-0.8, 2.4))
-    a2.axis("off")
-    draw_line(a2, "cdf", curves, y0=1.25, h=0.95)
-    draw_line(a2, "inverse_cdf", curves, y0=0.0, h=0.95)
-    value_axis(a2, -0.33, label=None, tick=0.1, fs=5.8)
-    a2.text(43.5, -0.48, "CHF", ha="left", va="top", fontsize=5.8)
-    cv.title(5.0, T - 0.33, "IPS: value", col=C_IPSL, ha="center")
-    ax.text(5.0, T - 0.5, "An ordered line; units dense where\nthe session's values are dense",
-            ha="center", va="top", fontsize=6, color=C_IPSL, linespacing=1.15)
-    leader(ax, i12, (5.0, 2.93))
-
-    # M1 inset (top left)
-    a3 = cv.axes(2.3, 3.15, 1.25, 0.5, z=12)
+    # M1 inset (right): the bid
+    a3 = cv.axes(5.6, 1.85, 1.45, 0.58, z=12)
     blank(a3, (-0.1, 1.3), (-0.4, 0.4))
     draw_slider(a3, bids={m: ori_to_val(m, EX_ORI, curves) for m in MAPS})
-    cv.title(2.9, 3.98, "M1 hand: the bid", col=C_M1, ha="center")
-    ax.text(2.9, 3.82, "Moves the slider", ha="center", va="top", fontsize=6, color=C_M1)
-    leader(ax, m1, (2.95, 3.08))
-    ax.text(bx + 0.55, by + 0.25, "Left hemisphere", fontsize=5.6, color=GREY)
-    ax.text(W - 0.02, 0.02, "Brain drawing: NIAID NIH BioArt (public domain)", fontsize=4.5,
-            color="0.6", ha="right", va="bottom")
-    cv.save("B")
+    cv.title(6.3, 2.88, "M1 hand: the bid", col=C_M1, ha="center")
+    ax.text(6.3, 2.72, "Moves the slider", ha="center", va="top", fontsize=6, color=C_M1)
+    leader(ax, P["M1 hand"], (5.62, 2.2))
+    ax.text(W - 0.03, 0.04, note, fontsize=4.8, color="0.55", ha="right", va="bottom",
+            linespacing=1.15)
+    cv.save(kind)
+
+
+def version_A():
+    left_to_right("A")
+
+
+def version_B():
+    left_to_right("B")
+
 
 # =========================================================================== version C
 THUMBS = {"V1": ASSETS / "thumb_v1med.png", "IPS": ASSETS / "thumb_ips.png",
