@@ -283,7 +283,7 @@ def mds_panel(fig):
         ax.plot(Y[[-1, 0], 0], Y[[-1, 0], 1], color="0.3", lw=0.8, ls=(0, (2, 1.5)), zorder=2)
         for (x, y), o in zip(Y, oris):
             gabor_at(ax, x, y, o, 0.085, col)
-        for o, dx, dy in ((7.5, -0.25 if roi == "V1" else -0.05, -0.02 if roi == "V1" else -0.2), (172.5, 0.1, -0.2), (90, 0, 0.19)):
+        for o, dx, dy in ((7.5, 0.02 if roi == "V1" else -0.05, 0.18 if roi == "V1" else -0.2), (172.5, 0.1, -0.2), (90, 0, 0.19)):
             i = np.argmin(np.abs(oris - o))
             ax.text(Y[i, 0] + dx, Y[i, 1] + dy, f"{o:g}°", fontsize=5.6, ha="center",
                     va="center", color="0.25")
