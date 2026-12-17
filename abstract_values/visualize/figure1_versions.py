@@ -679,15 +679,22 @@ def ring_code(ax, n=16, R=1.0, h=0.5, stim=EX_ORI):
         poly = np.r_[np.c_[xs[keep], ys[keep]], np.c_[x0[keep], y0[keep]][::-1]]
         ax.add_patch(Polygon(poly, fc=C_V1, ec="none", alpha=0.05 + 0.5 * resp, zorder=2))
         ax.plot(xs[keep], ys[keep], color=C_V1, lw=0.5, zorder=2)
-    for t in (0, 45, 90, 135):
+    # Bars every 22.5 deg of orientation (45 deg around the ring): the bar turns half as
+    # fast as the ring, so one full turn of the ring is one half turn of the bar.
+    rr = R + h + 0.27
+    for t in np.arange(0, 180, 22.5):
         a = np.pi / 2 - np.deg2rad(2 * t)
-        rr = R + h + 0.3
-        ori_glyph(ax, rr * np.cos(a), rr * np.sin(a), t, 0.26, color="0.3", lw=1.0)
+        main = t % 45 == 0
+        ori_glyph(ax, rr * np.cos(a), rr * np.sin(a), t, 0.24 if main else 0.17,
+                  color="0.25" if main else "0.55", lw=1.0 if main else 0.7)
+        if main:
+            rl = rr + 0.3
+            ax.text(rl * np.cos(a), rl * np.sin(a), f"{t:.0f}°", ha="center", va="center",
+                    fontsize=5.2, color="0.35")
     a = np.pi / 2 - srad
-    ax.plot(0.82 * R * np.cos(a), 0.82 * R * np.sin(a), marker="o", ms=3, color="k",
-            zorder=5)
-    ax.text(0, 0.1, "0° = 180°", ha="center", va="center", fontsize=5.5, color=GREY)
-    ax.text(0, -0.13, "Circular", ha="center", va="center", fontsize=5.5, color=GREY)
+    ax.plot(R * np.cos(a), R * np.sin(a), marker="o", ms=3.2, color="k", zorder=6)
+    ax.text(0, 0.12, "Once around", ha="center", va="center", fontsize=5.5, color=GREY)
+    ax.text(0, -0.1, "= 180° of tilt", ha="center", va="center", fontsize=5.5, color=GREY)
 
 
 def line_code(ax, m, curves, y0=0.0, h=1.0, n=12, stim=EX_ORI):
@@ -842,7 +849,7 @@ def version_B():
 
     # V1 code (left)
     a1 = cv.axes(0.08, 0.6, 1.62, 1.62, z=12)
-    blank(a1, (-1.95, 1.95), (-1.95, 1.95))
+    blank(a1, (-2.15, 2.15), (-2.15, 2.15))
     ring_code(a1)
     cv.title(0.12, top - 0.3, "V1: orientation on a ring", col=C_V1)
     ax.text(0.12, top - 0.45, "Units dense at the common\ncardinals, on both days",
