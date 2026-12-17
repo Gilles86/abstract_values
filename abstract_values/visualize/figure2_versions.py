@@ -52,7 +52,7 @@ LADDER = [
     ("Categorical", "+ Boundary", (1, 1, 1, 0)),
     ("Categorical, free prior", "+ Fitted prior", (1, 1, 1, 1)),
 ]
-MECH = ["Orientation\ncode", "Value\ncode", "Boundary\nat vertical", "Fitted\nprior"]
+MECH = ["Orientation\ncode", "Value\ncode", "Boundary\nat 90°", "Fitted\nprior"]
 
 
 # ------------------------------------------------------------------ helpers
@@ -91,7 +91,7 @@ def schematic(fig):
     boxes = {"perc": (11.5, 19.5, "#E3E9F5", "Perception"),
              "map": (34.5, 14.0, "0.93", "Learned mapping"),
              "val": (52.0, 19.5, "#ECE8F4", "Valuation"),
-             "cat": (75.0, 13.5, "0.93", "Category"),
+             "cat": (73.8, 16.0, "0.93", "Boundary at 90°"),
              }
     for k, (x, w, fc, t) in boxes.items():
         ax.add_patch(FancyBboxPatch((x, yb), w, hb, boxstyle="round,pad=0,rounding_size=1.3",
@@ -155,17 +155,25 @@ def schematic(fig):
             va="center", fontsize=5.4)
     badge(ax, x + 1.2, yb + hb - 1.4, 2)
 
-    # category: a step at vertical
+    # category: the side of 90 deg is never confused, so the bid never crosses 22 CHF.
+    # Drawn as the value distribution for a Gabor just below 90 deg: the part that would
+    # land above 22 CHF is cut off.
     x, w = boxes["cat"][:2]
-    X0, X1, Y0, Y1 = x + 2.2, x + w - 2.2, 5.0, 11.0
+    X0, X1, Y0 = x + 1.6, x + w - 1.6, 6.2
     xm = (X0 + X1) / 2
+    xx = np.linspace(X0, X1, 300)
+    bell = Y0 + 3.6 * np.exp(-0.5 * ((xx - (xm - 1.5)) / 1.6) ** 2)
+    keep = xx <= xm
+    ax.fill_between(xx[keep], Y0, bell[keep], color=C_CAT, alpha=0.25, lw=0, zorder=3)
+    ax.plot(xx[keep], bell[keep], color=C_CAT, lw=0.9, zorder=4)
+    ax.plot(xx[~keep], bell[~keep], color="0.6", lw=0.7, ls=(0, (1.2, 1.0)), zorder=4)
+    ax.plot([xm, xm], [Y0, Y0 + 4.6], color="k", lw=0.7, zorder=5)
+    ax.text(xm + 2.6, Y0 + 2.5, "Cut", fontsize=4.8, color="0.45", ha="center", va="center")
     ax.plot([X0, X1], [Y0, Y0], color="0.4", lw=0.5, zorder=4)
-    ax.plot([X0, X0], [Y0, Y1], color="0.4", lw=0.5, zorder=4)
-    ax.fill_between([xm - 0.8, xm + 0.8], Y0, Y1, color="0.75", lw=0, zorder=3)
-    ax.plot([X0, xm - 0.8], [Y0 + 0.5, (Y0 + Y1) / 2 - 0.6], color=C_CAT, lw=0.9, zorder=4)
-    ax.plot([xm - 0.8, xm + 0.8], [(Y0 + Y1) / 2] * 2, color=C_CAT, lw=1.6, zorder=4)
-    ax.plot([xm + 0.8, X1], [(Y0 + Y1) / 2 + 0.6, Y1 - 0.5], color=C_CAT, lw=0.9, zorder=4)
-    ax.text(xm, 3.95, "Vertical kept at 22 CHF", ha="center", va="center", fontsize=5.4)
+    ax.text(xm, Y0 - 0.7, "22", ha="center", va="top", fontsize=4.8, color="0.35")
+    ax.text(X0 + 0.2, Y0 - 0.7, "<90°", ha="left", va="top", fontsize=4.6, color="0.35")
+    ax.text(X1 - 0.2, Y0 - 0.7, ">90°", ha="right", va="top", fontsize=4.6, color="0.35")
+    ax.text(xm, 3.95, "Bid stays on its side of 22", ha="center", va="center", fontsize=5.4)
     badge(ax, x + 1.2, yb + hb - 1.4, 3)
 
     # bid slider
@@ -176,7 +184,7 @@ def schematic(fig):
     ax.text((xs0 + xs1) / 2, 2.9, "Bid", ha="center", va="center", fontsize=6.5)
 
     # arrows
-    xs = [(8.9, 11.4), (31.1, 34.4), (48.6, 51.9), (71.6, 74.9), (88.6, 91.2)]
+    xs = [(8.9, 11.4), (31.1, 34.4), (48.6, 51.9), (71.6, 73.7), (89.9, 91.3)]
     for a, b in xs:
         ax.add_patch(FancyArrowPatch((a, 8.6), (b, 8.6), arrowstyle="-|>",
                                      mutation_scale=6, lw=0.8, color="k", zorder=5))
