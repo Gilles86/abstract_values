@@ -106,9 +106,9 @@ def flatmap(fig):
     cb = fig.colorbar(sm, cax=cax, orientation="horizontal", ticks=[0.6, 3.2])
     cb.ax.tick_params(labelsize=5.8, length=2, pad=1)
     cb.outline.set_visible(False)
-    fig.text(1.3 / W, 2.155 / H, "cvR² over null (%)", fontsize=5.8, ha="right", va="center",
+    fig.text(1.3 / W, 2.155 / H, "Tuning model, cvR² over null (%)", fontsize=5.8, ha="right", va="center",
              color="0.3")
-    title(fig, "Orientation is coded from V1 into IPS", 0.17, 4.06)
+    title(fig, "The stimulus is coded from V1 into IPS", 0.17, 4.06)
     letter(fig, "a", 0.0, 4.3)
 
 
