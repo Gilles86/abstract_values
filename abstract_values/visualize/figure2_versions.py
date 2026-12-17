@@ -39,7 +39,7 @@ from abstract_values.visualize.figure1_versions import (C_V1, MAP_COL, MAP_LABEL
 REPO = ps.REPO
 OUT = REPO / "notes/figures/fig2_prototype.pdf"
 BOLD = dict(fontfamily="Arial", fontweight="bold")
-W, H = 7.25, 5.45
+W, H = 7.25, 5.0
 C_VAL = "#8172B2"
 C_CAT = "0.35"
 C_BADGE = "0.2"
@@ -81,7 +81,7 @@ def stars(p):
 
 # ------------------------------------------------------------------ a: schematic
 def schematic(fig):
-    ax = ax_in(fig, 0.05, 4.22, 7.15, 1.12)
+    ax = ax_in(fig, 0.05, 3.8, 7.15, 1.12)
     ax.set_xlim(0, 100)
     ax.set_ylim(0, 16)
     ax.set_aspect("equal")
@@ -248,7 +248,7 @@ def bias_tests(cells, q=0.05):
 
 
 def behaviour(fig, cells, g):
-    y0, h = 2.5, 1.05
+    y0, h = 2.2, 1.05
     # b bias
     ax = ax_in(fig, 0.5, y0, 2.05, h)
     ax.axvspan(65, 115, color="0.93", lw=0, zorder=0)
@@ -322,7 +322,7 @@ def behaviour(fig, cells, g):
 # ------------------------------------------------------------------ e: model comparison
 def comparison(fig, loo):
     c = pd.read_csv(loo, sep="\t").set_index("model")
-    y0, h = 0.42, 1.2
+    y0, h = 0.42, 1.0
     n = len(LADDER)
     ys = np.arange(n)[::-1]
     # names
@@ -369,13 +369,13 @@ def comparison(fig, loo):
     ax.text(150, n + 0.35, "Better", fontsize=5.6, color="0.4", va="bottom", ha="right")
     ax.add_patch(FancyArrowPatch((-1000, n + 0.55), (-100, n + 0.55), arrowstyle="-|>",
                                  mutation_scale=5, lw=0.5, color="0.4", clip_on=False))
-    letter(fig, "e", 0.0, y0 + h + 0.55)
+    letter(fig, "e", 0.0, y0 + h + 0.42)
 
 
 # ------------------------------------------------------------------ f: prior
 def prior(fig):
     pc = ec.prior_curves()
-    y0, h = 0.42, 1.2
+    y0, h = 0.42, 1.0
     ax = ax_in(fig, 5.15, y0, 2.0, h)
     ax.fill_between(pc.orientation, pc.lo, pc.hi, color=C_V1, alpha=0.25, lw=0)
     ax.plot(pc.orientation, pc["median"], color=C_V1, lw=1.1)
@@ -391,7 +391,7 @@ def prior(fig):
            xlabel="Orientation (deg)", ylabel="Prior density")
     ax.set_title("Orientation prior", fontsize=6.8, loc="left", pad=4)
     despine(ax)
-    letter(fig, "f", 4.72, y0 + h + 0.55)
+    letter(fig, "f", 4.55, y0 + h + 0.42)
 
 
 def main():
