@@ -70,31 +70,74 @@ def hier_col(i, n):
 
 # ------------------------------------------------------------------ a
 def flatmap(fig):
-    import cortex  # noqa: F401
+    """Inflated fsaverage renders from figure3_brain_render.py: lateral and medial views of
+    each hemisphere around a posterior-dorsal view of both."""
     from matplotlib.colors import LinearSegmentedColormap
-    from abstract_values.visualize import qc_flatmaps as qf
-    from abstract_values.visualize.figure_brain_gallery import ramp, ROIS
-    g = np.load(DATA / "brain_gallery_fsaverage.npz")
     reds = LinearSegmentedColormap.from_list("r", ["#FBE3C8", "#F2A06A", "#C8412F", "#6E0F12"])
-    ax = ax_in(fig, -0.05, 2.25, 3.55, 1.75)
-    qf.draw_flat(ax, qf.blended(g["ori_gain"], ramp(g["ori_gain"], 0.003, 0.012), 0.006, 0.032,
-                                reds), rois=ROIS, labels=True)
-    x0, x1 = ax.get_xlim()
-    y0, y1 = ax.get_ylim()
-    ax.set_xlim(x0 + 0.22 * (x1 - x0), x0 + 0.78 * (x1 - x0))
-    ax.set_ylim(y0 + 0.30 * (y1 - y0), y0 + 0.86 * (y1 - y0))
-    cax = ax_in(fig, 0.35, 2.2, 0.9, 0.06)
+
+    def put(view, x, y, w):
+        im = plt.imread(REPO / f"notes/figures/fig3_brain_{view}.png")
+        h = w * im.shape[0] / im.shape[1]
+        ax = ax_in(fig, x, y - h / 2, w, h)
+        im = im[..., :3] * im[..., 3:] + (1 - im[..., 3:])      # onto white, no alpha ringing
+        ax.imshow(im, interpolation="antialiased")
+        ax.set_axis_off()
+        return ax
+
+    put("left_lateral", 0.05, 3.42, 1.12)
+    put("left_medial", 0.08, 2.55, 1.06)
+    put("posterior", 1.22, 3.0, 1.08)
+    put("right_lateral", 2.35, 3.42, 1.12)
+    put("right_medial", 2.36, 2.55, 1.06)
+    for txt, x in (("Left", 0.6), ("Right", 2.9)):
+        fig.text(x / W, 3.98 / H, txt, fontsize=6.2, ha="center", color="0.35")
+    fig.text(1.76 / W, 3.98 / H, "From above and behind", fontsize=6.2, ha="center",
+             color="0.35")
+    # outline key + colour bar
+    kx = ax_in(fig, 2.45, 2.02, 1.1, 0.22)
+    kx.set_axis_off()
+    kx.set(xlim=(0, 1), ylim=(0, 1))
+    for k, (lab, col) in enumerate((("V1", C_V1), ("IPS0–5", C_IPS))):
+        kx.plot([0.02 + 0.5 * k, 0.14 + 0.5 * k], [0.5, 0.5], color=col, lw=1.3)
+        kx.text(0.17 + 0.5 * k, 0.5, lab, color=col, fontsize=6, va="center")
+    cax = ax_in(fig, 1.35, 2.13, 0.8, 0.05)
     sm = plt.cm.ScalarMappable(cmap=reds, norm=plt.Normalize(0.6, 3.2))
     cb = fig.colorbar(sm, cax=cax, orientation="horizontal", ticks=[0.6, 3.2])
-    cb.ax.tick_params(labelsize=6, length=2)
+    cb.ax.tick_params(labelsize=5.8, length=2, pad=1)
     cb.outline.set_visible(False)
-    fig.text(1.35 / W, 2.23 / H, "Orientation model, cvR² over\nthe shuffled-label null (%)",
-             fontsize=5.8, va="center", color="0.3", linespacing=1.0)
+    fig.text(1.3 / W, 2.155 / H, "cvR² over null (%)", fontsize=5.8, ha="right", va="center",
+             color="0.3")
     title(fig, "Orientation is coded from V1 into IPS", 0.17, 4.06)
     letter(fig, "a", 0.0, 4.3)
 
 
 # ------------------------------------------------------------------ b
+def _bar(ax, x, y, theta, L, col, lw=0.9):
+    t = np.deg2rad(theta)
+    dx, dy = 0.5 * L * np.sin(t), 0.5 * L * np.cos(t)
+    ax.plot([x - dx, x + dx], [y - dy, y + dy], color=col, lw=lw, solid_capstyle="round")
+
+
+def ring_icon(ax):
+    """Orientations on a closed ring: 0 and 180 deg meet."""
+    ax.set_axis_off()
+    ax.set(xlim=(-1.5, 1.5), ylim=(-1.5, 1.5), aspect="equal")
+    a = np.linspace(0, 2 * np.pi, 100)
+    ax.plot(np.cos(a), np.sin(a), color=C_V1, lw=0.7, alpha=0.6)
+    for th in np.arange(0, 180, 22.5):
+        p = np.pi / 2 - np.deg2rad(2 * th)
+        _bar(ax, np.cos(p), np.sin(p), th, 0.55, C_V1)
+
+
+def line_icon(ax):
+    """Orientations on an open line: 0 and 180 deg at opposite ends."""
+    ax.set_axis_off()
+    ax.set(xlim=(-0.3, 4.3), ylim=(-0.5, 0.5))
+    ax.plot([0, 4], [0, 0], color=C_IPS, lw=0.7, alpha=0.6)
+    for k, th in enumerate(np.linspace(0, 180, 5)):
+        _bar(ax, k, 0, th, 0.7, C_IPS)
+
+
 def circle_vs_line(fig):
     d = pd.read_csv(DATA / "quantile_models_per_subject.tsv", sep="\t", dtype={"subject": str})
     d = d[d.smoothed & (d.selection == "All voxels")].copy()
@@ -127,9 +170,11 @@ def circle_vs_line(fig):
     ax.plot([0, 0, xs[-1], xs[-1]], [yb - 0.12, yb, yb, yb - 0.12], color="k", lw=0.6)
     ax.text(xs[-1] / 2, yb + 0.02, f"V1–V3 vs IPS {stars(p)}", ha="center",
             va="bottom", fontsize=6)
-    for y, va, txt, col in ((hi - 0.2, "top", "Circle\nfits better", C_V1),
+    for y, va, txt, col in ((hi - 0.15, "top", "Circle\nfits better", C_V1),
                             (lo + 0.1, "bottom", "Line\nfits better", C_IPS)):
         ax.text(-1.85, y, txt, color=col, fontsize=5.8, ha="left", va=va, linespacing=1.0)
+    ring_icon(ax_in(fig, 3.97, 3.12, 0.32, 0.32))
+    line_icon(ax_in(fig, 3.95, 2.7, 0.36, 0.16))
     despine(ax)
     title(fig, "The circular code fades from V1 to IPS", 4.05, 4.06)
     letter(fig, "b", 3.55, 4.3)
@@ -138,6 +183,9 @@ def circle_vs_line(fig):
 
 
 # ------------------------------------------------------------------ c
+MDS_CACHE = DATA / "fig3_mds.npz"
+
+
 def ends_profile():
     if ENDS.exists():
         return pd.read_csv(ENDS, sep="\t", dtype={"subject": str})
@@ -158,32 +206,98 @@ def ends_profile():
     return out
 
 
-def ends_panel(fig):
+
+
+def group_mds():
+    """Metric MDS of the group crossnobis RDM (each participant's RDM over 23 orientations,
+    both sessions averaged, divided by its mean), on sqrt(distance)."""
+    if MDS_CACHE.exists():
+        z = np.load(MDS_CACHE)
+        return z["oris"], {r: z[r] for r in ("V1", "IPS")}
+    from sklearn.manifold import MDS
+    out = {}
+    for roi in ("V1", "IPS"):
+        Rs = []
+        for f in sorted(glob.glob(str(A3 / "sub-*/sub-*_desc-a3_rdm.tsv"))):
+            r = pd.read_csv(f, sep="\t", dtype={"subject": str})
+            r = r[(r.kind == "crossnobis") & (r.split == "all") & (r.roi == roi)]
+            if r.empty:
+                continue
+            m = r.groupby(["ori_i", "ori_j"]).d.mean()
+            oris = np.unique(np.r_[r.ori_i.unique(), r.ori_j.unique()])
+            k = {o: i for i, o in enumerate(oris)}
+            R = np.zeros((len(oris), len(oris)))
+            for (a, b), v in m.items():
+                R[k[a], k[b]] = R[k[b], k[a]] = v
+            Rs.append(R / R[np.triu_indices(len(oris), 1)].mean())
+        Rg = np.mean(Rs, 0)
+        Y = MDS(n_components=2, dissimilarity="precomputed", random_state=0, n_init=8,
+                normalized_stress="auto").fit_transform(np.sqrt(np.clip(Rg, 0, None)))
+        out[roi] = Y
+        print(roi, "n =", len(Rs))
+    np.savez(MDS_CACHE, oris=oris, **out)
+    return oris, out
+
+
+def orient(Y, oris, roi):
+    """Rotate/flip for display: V1 with 90 deg at the top and 45 deg on the left;
+    IPS with the line from 7.5 to 172.5 deg running left to right, 90 deg up."""
+    Y = Y - Y.mean(0)
+    i0, i90, i45 = (np.argmin(np.abs(oris - o)) for o in (7.5, 90, 45))
+    if roi == "IPS":
+        v = Y[-1] - Y[0]
+        a = -np.arctan2(v[1], v[0])
+    else:
+        v = Y[i90]
+        a = np.pi / 2 - np.arctan2(v[1], v[0])
+    Rm = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+    Y = Y @ Rm.T
+    if roi == "V1" and Y[i45, 0] > 0:
+        Y[:, 0] *= -1
+    if roi == "IPS" and Y[i90, 1] < 0:
+        Y[:, 1] *= -1
+    return Y / np.abs(Y).max()
+
+
+def gabor_at(ax, x, y, ori, size, edge):
+    from abstract_values.visualize.figure1_versions import grating
+    g, al = grating(n=60, ori=ori, sf=3.2)
+    ax.imshow(g, cmap="gray", vmin=0, vmax=1, alpha=al,
+              extent=(x - size, x + size, y - size, y + size), zorder=4, interpolation="bilinear")
+    ax.add_patch(Circle((x, y), size * 0.98, fc="none", ec=edge, lw=0.7, zorder=5))
+
+
+def mds_panel(fig):
+    oris, Ys = group_mds()
     e = ends_profile()
-    ax = ax_in(fig, 0.55, 0.45, 2.7, 1.15)
-    ax.axhline(1, color="0.7", lw=0.6, ls="--", zorder=0)
-    for roi, col in (("V1", C_V1), ("IPS", C_IPS)):
-        g = e[e.roi == roi].groupby("orientation").d_rel
-        m, s = g.mean(), g.sem()
-        ax.fill_between(m.index, m - s, m + s, color=col, alpha=0.2, lw=0)
-        ax.plot(m.index, m.values, "-o", ms=2.2, lw=0.9, color=col)
-        ax.text(178, m.iloc[-1] + (0.1 if roi == "IPS" else -0.12), roi, color=col,
-                fontsize=6.5, ha="left", va="center")
-    # ends index: ends vs the rest (90 deg excluded), IPS vs V1
     ends = {7.5, 172.5}
     idx = (e[e.orientation.isin(ends)].groupby(["subject", "roi"]).d_rel.mean()
            - e[~e.orientation.isin(ends | {90.0})].groupby(["subject", "roi"]).d_rel.mean()
            ).unstack().dropna()
     p = stats.wilcoxon(idx["IPS"] - idx["V1"]).pvalue
-    for o in ends:
-        ax.annotate("", xy=(o, 1.62), xytext=(o + (12 if o < 90 else -12), 1.82),
-                    arrowprops=dict(arrowstyle="-|>", lw=0.5, color="0.3", mutation_scale=5))
-    ax.text(45, 1.9, f"Ends apart in IPS {stars(p)}", ha="center", va="center",
-            fontsize=6)
-    ax.set(xlim=(0, 180), xticks=[0, 45, 90, 135, 180], ylim=(0.6, 2.15),
-           xlabel="Orientation (deg)", ylabel="Distance to others (rel.)")
-    despine(ax)
-    title(fig, "IPS does not wrap: 7.5° and 172.5° are far apart", 0.5, 1.68)
+    for k, (roi, col, lab) in enumerate((("V1", C_V1, "V1"), ("IPS", C_IPS, "IPS0–5"))):
+        ax = ax_in(fig, 0.15 + k * 1.65, 0.2, 1.45, 1.45)
+        ax.set_axis_off()
+        Y = orient(Ys[roi], oris, roi)
+        ax.plot(Y[:, 0], Y[:, 1], color=col, lw=0.8, alpha=0.5, zorder=2)
+        ax.plot(Y[[-1, 0], 0], Y[[-1, 0], 1], color="0.3", lw=0.8, ls=(0, (2, 1.5)), zorder=2)
+        for (x, y), o in zip(Y, oris):
+            gabor_at(ax, x, y, o, 0.085, col)
+        for o, dx, dy in ((7.5, -0.25 if roi == "V1" else -0.05, -0.02 if roi == "V1" else -0.2), (172.5, 0.1, -0.2), (90, 0, 0.19)):
+            i = np.argmin(np.abs(oris - o))
+            ax.text(Y[i, 0] + dx, Y[i, 1] + dy, f"{o:g}°", fontsize=5.6, ha="center",
+                    va="center", color="0.25")
+        ax.set(xlim=(-1.2, 1.2), ylim=(-1.25, 1.2), aspect="equal")
+        ax.text(0.0, 0.97, lab, transform=ax.transAxes, color=col, fontsize=7, ha="left",
+                va="top", **BOLD)
+    # key for the seam
+    kx = ax_in(fig, 0.9, 0.08, 1.9, 0.14)
+    kx.set_axis_off()
+    kx.set(xlim=(0, 1), ylim=(0, 1))
+    kx.plot([0.0, 0.1], [0.5, 0.5], color="0.3", lw=0.8, ls=(0, (2, 1.5)))
+    kx.text(0.13, 0.5, f"172.5° to 7.5°: far apart in IPS {stars(p)}", fontsize=5.8,
+            va="center", color="0.25")
+    title(fig, "Pattern geometry: a ring in V1, an open line in IPS", 0.17, 1.68)
     letter(fig, "c", 0.0, 1.92)
     print("c: ends index IPS - V1 wilcoxon p =", p, "n =", len(idx))
 
@@ -222,7 +336,7 @@ def main():
     fig = plt.figure(figsize=(W, H))
     flatmap(fig)
     circle_vs_line(fig)
-    ends_panel(fig)
+    mds_panel(fig)
     ninety_panel(fig)
     fig.savefig(OUT, dpi=600)
     fig.savefig(str(OUT).replace(".pdf", ".png"), dpi=200)
