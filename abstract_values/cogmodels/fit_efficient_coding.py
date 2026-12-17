@@ -94,7 +94,16 @@ def make_model(paradigm, model_name, grid_resolution, lapse_rate=0.01,
                param="kappa-sigma", value_kernel="cell", cardinal_peak_width=0.0,
                fit_mapping_shrinkage=False, fit_mapping_offsets=False, fit_lapse=False,
                offset_group_mean=False, perceptual_tail=False, motor_tail=False,
-               value_tail=False, noise_per_mapping=None):
+               value_tail=False, noise_per_mapping=None, shrinkage_per_mapping=False,
+               value_prior_uniform=False):
+    if (shrinkage_per_mapping or value_prior_uniform) and model_name not in (
+            "sequential", "categorical"):
+        raise ValueError("--shrinkage-per-mapping / --value-prior-uniform need a two-stage "
+                         f"model, not {model_name}")
+    # Only bauer-vmix (BAUER=~/git/bauer-vmix in the job script) knows these two keywords;
+    # pass them only when on, so the other fits run on the standard bauer unchanged.
+    extra = {**({"mapping_shrinkage_per_mapping": True} if shrinkage_per_mapping else {}),
+             **({"value_prior_uniform": True} if value_prior_uniform else {})}
     if noise_per_mapping and model_name not in ("sequential", "categorical"):
         raise ValueError(f"--noise-per-mapping needs a two-stage model, not {model_name}")
     if value_tail and model_name not in ("sequential", "categorical"):
@@ -150,7 +159,7 @@ def make_model(paradigm, model_name, grid_resolution, lapse_rate=0.01,
                    fit_mapping_offsets=fit_mapping_offsets,
                    fit_lapse=fit_lapse, offset_group_mean=offset_group_mean,
                    perceptual_tail=perceptual_tail, motor_tail=motor_tail,
-                   value_tail=value_tail)
+                   value_tail=value_tail, **extra)
     raise ValueError(f"Unknown model: {model_name}")
 
 
@@ -165,6 +174,7 @@ def subject_parameters(idata, paradigm, model_name):
     for par in ("kappa_r", "sigma_rep", "total_noise", "perceptual_share",
                 "share_high_prob",
                 "sigma_motor", "prior_weight", "cardinal_peak", "mapping_shrinkage",
+                "mapping_shrinkage_cdf", "mapping_shrinkage_inverse_cdf", "value_uniform",
                 "lapse", "perceptual_tail", "motor_tail", "value_tail",
                 "perceptual_log_ratio", "value_log_ratio", *fourier):
         cands = [v for v in post.data_vars if v == par or v.startswith(f"{par}_subject")]
@@ -306,6 +316,14 @@ def main():
                         "(1 - lambda) G + lambda * (the straight line from 2 CHF at 0 deg "
                         "to 42 CHF at 180 deg). Bias toward the line without extra noise. "
                         "Tag '_shrink'.")
+    p.add_argument("--shrinkage-per-mapping", action="store_true",
+                   help="With --fit-mapping-shrinkage: one lambda per mapping "
+                        "(mapping_shrinkage_cdf / _inverse_cdf). Needs bauer-vmix. "
+                        "Tag '_shrinkpm'.")
+    p.add_argument("--value-prior-uniform", action="store_true",
+                   help="Partial adaptation of the value code: free per-subject weight "
+                        "w (value_uniform) on a uniform 2-42 CHF value prior, 1 - w on "
+                        "the session's value distribution. Needs bauer-vmix. Tag '_vunif'.")
     p.add_argument("--noise-per-mapping", choices=["perceptual", "value"], default=None,
                    help="Swap test: one noise free per mapping (log SD ratio Aligned / "
                         "Misaligned per participant, hierarchical); see "
@@ -373,7 +391,9 @@ def main():
                                             else False),
                        fit_lapse=a.fit_lapse, offset_group_mean=a.offset_group_mean,
                        perceptual_tail=a.perceptual_tail, motor_tail=a.motor_tail,
-                       value_tail=a.value_tail, noise_per_mapping=a.noise_per_mapping)
+                       value_tail=a.value_tail, noise_per_mapping=a.noise_per_mapping,
+                       shrinkage_per_mapping=a.shrinkage_per_mapping,
+                       value_prior_uniform=a.value_prior_uniform)
 
     model.group_sd_dist = a.group_sd_dist
     if a.covariates:
@@ -428,7 +448,9 @@ def main():
     if a.cardinal_peak > 0:
         tag += f"_peak{a.cardinal_peak:g}"
     if a.fit_mapping_shrinkage:
-        tag += "_shrink"
+        tag += "_shrinkpm" if a.shrinkage_per_mapping else "_shrink"
+    if a.value_prior_uniform:
+        tag += "_vunif"
     if a.fit_mapping_offsets:
         tag += "_offsets" if a.offset_basis == "cell" else "_splineoffsets"
         if a.offset_group_mean:
@@ -459,6 +481,8 @@ def main():
         fit_lapse=int(a.fit_lapse), offset_group_mean=int(a.offset_group_mean),
         perceptual_tail=int(a.perceptual_tail), motor_tail=int(a.motor_tail),
         value_tail=int(a.value_tail), noise_per_mapping=a.noise_per_mapping or "",
+        shrinkage_per_mapping=int(a.shrinkage_per_mapping),
+        value_prior_uniform=int(a.value_prior_uniform),
         covariates=(a.covariates or ""), covariate_cols=",".join(a.covariate_cols))
     idata.to_netcdf(str(nc))
     print(f"\nWrote {nc}")

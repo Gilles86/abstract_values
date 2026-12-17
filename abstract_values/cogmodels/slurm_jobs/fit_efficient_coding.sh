@@ -68,6 +68,12 @@ NOISEMAP="${NOISEMAP:-}"
 # COVARIATES=<tsv>: subject-level covariates on share and total noise (total-share only);
 # COV_COLS="v1_ori ips_val fd" picks the columns.
 COVARIATES="${COVARIATES:-}"
+# SHRINK_PM=1 (with SHRINK=1): one lambda per mapping. VUNIF=1: partial adaptation of the
+# value code (weight on a uniform value prior). Both need BAUER=$HOME/git/bauer-vmix.
+SHRINK_PM="${SHRINK_PM:-}"
+VUNIF="${VUNIF:-}"
+# BAUER=<checkout>: put that bauer first on PYTHONPATH (default: the env's own bauer).
+BAUER="${BAUER:-}"
 COV_COLS="${COV_COLS:-v1_ori ips_val fd}"
 
 BIDS_FOLDER=/shares/zne.uzh/gdehol/ds-abstractvalue
@@ -111,6 +117,7 @@ if [ "$ok" != 1 ]; then
 fi
 
 cd "$REPO" || exit 1
+if [ -n "$BAUER" ]; then export PYTHONPATH="$BAUER:$PYTHONPATH"; echo "bauer from $BAUER"; fi
 PYTHONUNBUFFERED=1 $HOME/data/conda/envs/bauer_cuda/bin/python -u \
     -m abstract_values.cogmodels.fit_efficient_coding \
     --model "$MODEL" \
@@ -141,5 +148,7 @@ PYTHONUNBUFFERED=1 $HOME/data/conda/envs/bauer_cuda/bin/python -u \
     ${MTAIL:+--motor-tail} \
     ${VTAIL:+--value-tail} \
     ${NOISEMAP:+--noise-per-mapping $NOISEMAP} \
+    ${SHRINK_PM:+--shrinkage-per-mapping} \
+    ${VUNIF:+--value-prior-uniform} \
     ${COVARIATES:+--covariates "$COVARIATES" --covariate-cols $COV_COLS} \
     --out-dir "$OUTDIR"
