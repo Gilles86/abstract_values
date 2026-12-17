@@ -101,8 +101,8 @@ def schematic(fig):
     # Gabor
     g, al = grating(n=120)
     ax.imshow(g, cmap="gray", alpha=al, extent=(0.5, 8.5, 4.6, 12.6), zorder=2, vmin=0, vmax=1)
-    ax.add_patch(Circle((4.5, 8.6), 4.0, fc="none", ec="0.6", lw=0.4, zorder=3))
-    ax.text(4.5, 2.9, "Gabor", ha="center", va="center", fontsize=6.5)
+    ax.text(4.5, 2.9, "Oriented\ngrating", ha="center", va="center", fontsize=6.5,
+            linespacing=1.0)
 
     def mini(x0, y0, w, h, xs, ys, col, fill=True, lw=0.9):
         xs = np.asarray(xs, float)
@@ -203,51 +203,85 @@ def schematic(fig):
 
 
 # ------------------------------------------------------------------ b-d: behaviour + PPC
-def ppc_panel(ax, g, col):
+def ppc_panel(ax, g, cells, col):
+    """Best-model 95% predictive band per mapping; data = group mean over all participants
+    (cells), dots joined by a thin line."""
     best = ec.BEST
-    obs = g[(g.model == best) & (g.draw == -1)]
+    obs = cells.groupby(["mapping", "orientation"])[col].mean()
     for m in MAPS:
         sim = g[(g.model == best) & (g.draw >= 0) & (g.mapping == m)]
-        band = sim.groupby("orientation")[col].quantile([0.025, 0.975]).unstack()
+        band = sim.groupby("orientation")[CELL2PPC[col]].quantile([0.025, 0.975]).unstack()
         ax.fill_between(band.index, band[0.025], band[0.975], color=MAP_COL[m], alpha=0.28,
                         lw=0, zorder=1)
-        o = obs[obs.mapping == m].sort_values("orientation")
-        ax.plot(o.orientation, o[col], "o", ms=2.6, color=MAP_COL[m], mec="k", mew=0.3,
+        o = obs.loc[m]
+        ax.plot(o.index, o.values, "-", lw=0.6, color=MAP_COL[m], zorder=2)
+        ax.plot(o.index, o.values, "o", ms=2.6, color=MAP_COL[m], mec="k", mew=0.3,
                 zorder=3)
     ax.set(xlim=(0, 180), xticks=[0, 45, 90, 135, 180], xlabel="Orientation (deg)")
 
 
-def key(ax, x, y, dx=0.12):
+CELL2PPC = {"error": "bias", "bid_sd": "sd"}
+
+
+def key(ax, x, y, dx=0.17):
     t = ax.transAxes
-    ax.plot([x + 0.012], [y], "o", ms=2.6, color="0.45", mec="k", mew=0.3, transform=t,
+    ax.plot([x, x + 0.05], [y, y], "-", lw=0.6, color="0.45", transform=t, clip_on=False)
+    ax.plot([x + 0.025], [y], "o", ms=2.6, color="0.45", mec="k", mew=0.3, transform=t,
             clip_on=False)
-    ax.text(x + 0.04, y, "Data", va="center", fontsize=6, transform=t)
-    ax.add_patch(plt.Rectangle((x + dx, y - 0.03), 0.026, 0.06, color="0.45", alpha=0.3,
+    ax.text(x + 0.065, y, "Data", va="center", fontsize=6, transform=t)
+    ax.add_patch(plt.Rectangle((x + dx, y - 0.03), 0.04, 0.06, color="0.45", alpha=0.3,
                                transform=t, lw=0, clip_on=False))
-    ax.text(x + dx + 0.04, y, "Model", va="center", fontsize=6, transform=t)
+    ax.text(x + dx + 0.055, y, "Model", va="center", fontsize=6, transform=t)
+
+
+def bias_tests(cells, q=0.05):
+    """Per mapping x orientation: one-sample t-test of the participants' mean bias against
+    0; Benjamini-Hochberg over all 46 tests. Returns rows with sign and significance."""
+    rows = []
+    for (m, o), d in cells.groupby(["mapping", "orientation"]):
+        t, p = stats.ttest_1samp(d.error.dropna(), 0)
+        rows.append(dict(mapping=m, orientation=o, t=t, p=p, mean=d.error.mean()))
+    r = pd.DataFrame(rows)
+    r["q"] = stats.false_discovery_control(r.p.values, method="bh")
+    r["sig"] = r.q < q
+    return r
 
 
 def behaviour(fig, cells, g):
-    y0, h = 2.62, 1.05
+    y0, h = 2.5, 1.05
     # b bias
-    ax = ax_in(fig, 0.5, y0, 2.45, h)
+    ax = ax_in(fig, 0.5, y0, 2.05, h)
     ax.axvspan(65, 115, color="0.93", lw=0, zorder=0)
     ax.axhline(0, color="0.7", lw=0.6, ls="--", zorder=0)
-    ppc_panel(ax, g, "bias")
-    ax.set(ylabel="Bid − value (CHF)", ylim=(-3.2, 4.0), yticks=[-2, 0, 2])
-    ax.set_title("Bids are biased, in opposite directions per mapping", fontsize=6.8,
-                 loc="left", pad=4)
+    ppc_panel(ax, g, cells, "error")
+    ax.set(ylabel="Bid − value (CHF)", ylim=(-3.2, 3.6), yticks=[-2, 0, 2])
     ax.text(90, -3.1, "Window in c", ha="center", va="bottom", fontsize=5.6, color="0.4")
-    key(ax, 0.03, 0.95)
-    ax.text(0.30, 0.95, "Aligned", color=MAP_COL["inverse_cdf"], fontsize=6.2, va="center",
-            transform=ax.transAxes)
-    ax.text(0.47, 0.95, "Misaligned", color=MAP_COL["cdf"], fontsize=6.2, va="center",
-            transform=ax.transAxes)
+    key(ax, 0.03, 0.95, dx=0.2)
     despine(ax)
-    letter(fig, "b", 0.0, y0 + h + 0.27)
+    # strip: where the bias is reliably above / below zero (FDR q < .05)
+    r = bias_tests(cells)
+    st = ax_in(fig, 0.5, y0 + h + 0.03, 2.05, 0.2)
+    st.set(xlim=(0, 180), ylim=(-0.6, 1.6))
+    st.axis("off")
+    for row, m in ((1, "inverse_cdf"), (0, "cdf")):
+        d = r[(r.mapping == m) & r.sig]
+        for sgn, mk in ((1, "^"), (-1, "v")):
+            dd = d[np.sign(d["mean"]) == sgn]
+            st.plot(dd.orientation, np.full(len(dd), row), mk, ms=3.2, color=MAP_COL[m],
+                    mec="none", clip_on=False)
+        st.text(-4, row, MAP_LABEL[m], color=MAP_COL[m], fontsize=5.8, ha="right",
+                va="center")
+    tk = ax.transAxes
+    ax.plot([0.685], [0.06], "^", ms=3.2, color="0.35", mec="none", transform=tk)
+    ax.plot([0.72], [0.06], "v", ms=3.2, color="0.35", mec="none", transform=tk)
+    ax.text(0.745, 0.06, "Reliable bias", fontsize=5.6, va="center", transform=tk)
+    fig.text(0.5 / W, (y0 + h + 0.3) / H, "Bids are biased, in opposite directions per "
+             "mapping", fontsize=6.8, va="bottom")
+    letter(fig, "b", 0.0, y0 + h + 0.47)
+    print(r[r.sig].groupby("mapping").orientation.apply(list))
 
     # c slope
-    ax = ax_in(fig, 3.55, y0, 1.05, h)
+    ax = ax_in(fig, 3.2, y0, 1.0, h)
     rng = np.random.default_rng(1)
     w = cells[cells.orientation.between(65, 115)]
     sl = (w.groupby(["subject", "mapping"])
@@ -264,15 +298,17 @@ def behaviour(fig, cells, g):
            ylim=(-0.16, 0.32), yticks=[-0.1, 0, 0.1, 0.2], ylabel="CHF per deg")
     for lab, m in zip(ax.get_xticklabels(), ["inverse_cdf", "cdf"]):
         lab.set_color(MAP_COL[m])
-    ax.set_title("Bias slope near horizontal", fontsize=6.8, loc="left", pad=4)
+    fig.text(3.2 / W, (y0 + h + 0.3) / H, "Bias slope near horizontal", fontsize=6.8,
+             va="bottom")
     despine(ax)
-    letter(fig, "c", 3.05, y0 + h + 0.27)
+    letter(fig, "c", 2.75, y0 + h + 0.47)
 
     # d bid SD
-    ax = ax_in(fig, 5.15, y0, 2.0, h)
-    ppc_panel(ax, g, "sd")
+    ax = ax_in(fig, 5.0, y0, 2.1, h)
+    ppc_panel(ax, g, cells, "bid_sd")
     ax.set(ylabel="Bid SD (CHF)", ylim=(0, 4.0), yticks=[0, 1, 2, 3])
-    ax.set_title("Bids are least noisy at horizontal", fontsize=6.8, loc="left", pad=4)
+    fig.text(5.0 / W, (y0 + h + 0.3) / H, "Bids are least noisy at horizontal",
+             fontsize=6.8, va="bottom")
     ax.annotate("Horizontal", xy=(90, 0.45), xytext=(62, 0.25), fontsize=5.6, color="0.3",
                 ha="right", va="center",
                 arrowprops=dict(arrowstyle="-|>", lw=0.5, color="0.3", mutation_scale=5,
@@ -280,7 +316,7 @@ def behaviour(fig, cells, g):
     ax.text(90, 3.95, "Aligned: noisier where\nits mapping is steep", fontsize=5.6,
             color=MAP_COL["inverse_cdf"], ha="center", va="top")
     despine(ax)
-    letter(fig, "d", 4.72, y0 + h + 0.27)
+    letter(fig, "d", 4.55, y0 + h + 0.47)
 
 
 # ------------------------------------------------------------------ e: model comparison
