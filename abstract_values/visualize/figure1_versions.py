@@ -786,7 +786,15 @@ def version_B():
     draw_mappings(gc, curves, rug=False, labels=False)
     gc.text(4, 37, "Misaligned", color=MAP_COL["cdf"], fontsize=5.8)
     gc.text(178, 5, "Aligned", color=MAP_COL["inverse_cdf"], fontsize=5.8, ha="right")
-    gc.set_title("Mapping (23 equally common orientations)", fontsize=6.0, pad=3)
+    # top marginal: the 23 orientations, all equally common (uniform), on both days
+    mg = cv.axes(3.78, gy + 0.75 * gw + 0.05, gw, 0.17)
+    o23 = curves["cdf"][0][1:-1]
+    mg.bar(o23, np.ones_like(o23), width=3.5, color="0.72", lw=0)
+    mg.set(xlim=(0, 180), ylim=(0, 1.0))
+    mg.axis("off")
+    mg.text(182, 0.5, "Orientations:\nall equally\ncommon", fontsize=5.4, color=GREY,
+            va="center", ha="left", linespacing=1.0)
+    mg.set_title("Mapping", fontsize=6.3, pad=3)
     gd_ = cv.graph(5.88, gy, gw)
     vv = np.linspace(2, 42, 400)
     for m in MAPS:
@@ -797,7 +805,7 @@ def version_B():
         gd_.plot(vv, k_, color=MAP_COL[m], lw=1.0)
     gd_.set(xlim=(2, 42), xticks=[2, 22, 42], ylim=(0, 2.6), yticks=[0, 1, 2],
             xlabel="Value (CHF)", ylabel="Relative frequency")
-    gd_.set_title("Values this produces", fontsize=6.0, pad=3)
+    gd_.set_title("Values this produces", fontsize=6.3, pad=19)
 
     # ------------------------------------------------------- c: the schematic
     top = 3.08
