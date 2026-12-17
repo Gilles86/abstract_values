@@ -610,8 +610,288 @@ def version_A():
     left_to_right("A")
 
 
+
+# =========================================================================== version B
+# Drawn brain (NIH BioArt, vector source rasterised at 2400 px). Region centres were
+# checked against the drawing's sulci and MNI proportions (2026-12-17):
+#   central sulcus = the sulcus through (0.585, 0.70) -> (0.52, 0.58); hand knob on the
+#   precentral gyrus just in front of it (MNI y = -22 -> x ~ 0.53).
+#   IPS = the sulcus leaving the postcentral sulcus at (0.64, 0.665) and running back to
+#   the transverse occipital sulcus; Wang IPS3-5 anterior (MNI y ~ -55), IPS1-2 middle
+#   (y ~ -70), IPS0 at the posterior end next to V3A (y ~ -80).
+#   V1 = the occipital pole; on a lateral view only its tip is visible.
+NIH_HI = ASSETS / "brain_svg/brain_lateral_nih_bioart60_2400px.png"
+NIH_REG = {   # name: (cx, cy, rx, ry, angle) in image-width fractions, occipital pole right
+    "V1": (0.985, 0.375, 0.045, 0.09, 0),
+    "IPS0": (0.865, 0.603, 0.040, 0.020, -22),
+    "IPS1-2": (0.785, 0.640, 0.042, 0.020, -20),
+    "IPS3-5": (0.703, 0.668, 0.042, 0.020, -4),
+    "M1 hand": (0.530, 0.680, 0.020, 0.042, -30),
+}
+REG_COL = {"V1": C_V1, "IPS0": "#D79BC4", "IPS1-2": C_IPS["IPS1-2"],
+           "IPS3-5": C_IPS["IPS3-5"], "M1 hand": C_M1}
+
+
+def drawn_brain_hi():
+    from scipy.ndimage import gaussian_filter
+    im = plt.imread(NIH_HI)
+    H, Wd = im.shape[:2]
+    a = im[..., 3]
+    lum = im[..., :3] @ np.array([0.3, 0.59, 0.11])
+    lo, hi = np.percentile(lum[a > 0.5], [1, 99])
+    t = np.clip((lum - lo) / (hi - lo), 0, 1) ** 0.8
+    dark, light = np.array(to_rgb("#6B717C")), np.array(to_rgb("#F6F6F4"))
+    rgb = dark + t[..., None] * (light - dark)
+    yy, xx = np.mgrid[0:H, 0:Wd]
+    X, Y = xx / Wd, (H - yy) / Wd
+    s = Wd / 1200
+    shade = (0.62 + 0.38 * t)[..., None]
+    for k, (cx, cy, rx, ry, ang) in NIH_REG.items():
+        ca, sa = np.cos(np.deg2rad(ang)), np.sin(np.deg2rad(ang))
+        u = ((X - cx) * ca + (Y - cy) * sa) / rx
+        v = (-(X - cx) * sa + (Y - cy) * ca) / ry
+        m = gaussian_filter((u ** 2 + v ** 2 <= 1).astype(float), 4 * s)[..., None]
+        if k == "V1":
+            m = m * a[..., None]
+        rgb = (1 - 0.9 * m) * rgb + 0.9 * m * np.array(to_rgb(REG_COL[k])) * shade
+    return np.dstack([np.clip(rgb, 0, 1), a]), Wd, H
+
+
+def ring_code(ax, n=16, R=1.0, h=0.5, stim=EX_ORI):
+    """V1: one von Mises tuning curve per unit, standing on a ring (doubled angle, 0 deg
+    at the top, clockwise). Preferred orientations at quantiles of the orientation prior,
+    so units are dense at the cardinals; each width follows the local spacing."""
+    mu, wdt = v1_units(n)
+    srad = np.deg2rad(2 * stim)
+    ax.add_patch(Circle((0, 0), R, fc="white", ec="0.55", lw=0.6, zorder=1))
+    order = np.argsort([np.exp(np.cos(srad - np.deg2rad(2 * m)) - 1) for m in mu])
+    for i in order:
+        c = np.deg2rad(2 * mu[i])
+        kap = 1.0 / np.deg2rad(2 * 0.3 * wdt[i]) ** 2
+        phi = c + np.linspace(-np.pi, np.pi, 721)
+        f = np.exp(kap * (np.cos(phi - c) - 1))
+        keep = f > 0.02
+        ang = np.pi / 2 - phi
+        r = R + h * f
+        xs, ys = r * np.cos(ang), r * np.sin(ang)
+        x0, y0 = R * np.cos(ang), R * np.sin(ang)
+        resp = np.exp(kap * (np.cos(srad - c) - 1))
+        poly = np.r_[np.c_[xs[keep], ys[keep]], np.c_[x0[keep], y0[keep]][::-1]]
+        ax.add_patch(Polygon(poly, fc=C_V1, ec="none", alpha=0.05 + 0.5 * resp, zorder=2))
+        ax.plot(xs[keep], ys[keep], color=C_V1, lw=0.5, zorder=2)
+    for t in (0, 45, 90, 135):
+        a = np.pi / 2 - np.deg2rad(2 * t)
+        rr = R + h + 0.3
+        ori_glyph(ax, rr * np.cos(a), rr * np.sin(a), t, 0.26, color="0.3", lw=1.0)
+    a = np.pi / 2 - srad
+    ax.plot(0.82 * R * np.cos(a), 0.82 * R * np.sin(a), marker="o", ms=3, color="k",
+            zorder=5)
+    ax.text(0, 0.1, "0° = 180°", ha="center", va="center", fontsize=5.5, color=GREY)
+    ax.text(0, -0.13, "Circular", ha="center", va="center", fontsize=5.5, color=GREY)
+
+
+def line_code(ax, m, curves, y0=0.0, h=1.0, n=12, stim=EX_ORI):
+    """IPS: log-Gaussian tuning curves on an ordered value line; preferred values at
+    quantiles of this session's value distribution (dense where values are frequent)."""
+    mu, dlog = ips_units(m, curves, n)
+    v = np.linspace(1.5, 42.5, 800)
+    sv = ori_to_val(m, stim, curves)
+    col = MAP_COL[m]
+    ax.plot([2, 42], [y0, y0], color="0.55", lw=0.6, zorder=1)
+    sd = np.maximum(0.5 * mu * dlog, 0.9)        # CHF; narrow where values are dense
+    resp = np.exp(-(sv - mu) ** 2 / (2 * sd ** 2))
+    for i in np.argsort(resp):
+        f = np.exp(-(v - mu[i]) ** 2 / (2 * sd[i] ** 2))
+        keep = f > 0.02
+        ax.fill_between(v[keep], y0, y0 + h * f[keep], color="white", lw=0, zorder=2)
+        ax.fill_between(v[keep], y0, y0 + h * f[keep], color=col, lw=0,
+                        alpha=0.06 + 0.5 * resp[i], zorder=2)
+        ax.plot(v[keep], y0 + h * f[keep], color=col, lw=0.5, zorder=2)
+    ax.plot(sv, y0, marker="o", ms=3, color="k", zorder=5, clip_on=False)
+    ax.text(0.8, y0 + 0.35 * h, MAP_LABEL[m], ha="right", va="center", color=col,
+            fontsize=6.2)
+
+
+def screen(ax, x, y, w, h, kind, curves=None):
+    ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=0.03",
+                                fc="0.5", ec="0.3", lw=0.5, zorder=3))
+    cx, cy = x + w / 2, y + h / 2
+    if kind == "gabor":
+        g, a = grating()
+        d = h * 0.86
+        ax.imshow(np.dstack([g, g, g, a]), extent=(cx - d / 2, cx + d / 2, cy - d / 2,
+                                                   cy + d / 2), zorder=4)
+    elif kind == "fix":
+        ax.plot(cx, cy, "+", color="white", ms=4, mew=0.8, zorder=4)
+    else:
+        ax.add_patch(Rectangle((x + 0.08, cy - 0.012), w - 0.16, 0.024, fc="0.8", lw=0,
+                               zorder=4))
+        ax.add_patch(Rectangle((x + 0.08 + 0.3 * (w - 0.16) - 0.01, cy - 0.06), 0.02, 0.12,
+                               fc="0.1", lw=0, zorder=5))
+        ax.text(x + 0.08, cy - 0.07, "2", ha="center", va="top", fontsize=4.5, color="0.92",
+                zorder=5)
+        ax.text(x + w - 0.08, cy - 0.07, "42", ha="center", va="top", fontsize=4.5,
+                color="0.92", zorder=5)
+
+
 def version_B():
-    left_to_right("B")
+    import matplotlib.patheffects as pe
+    halo = [pe.withStroke(linewidth=1.8, foreground="white")]
+    cv = Canvas(4.55)
+    ax = cv.ax
+    curves = mapping_curves()
+    T = cv.h - 0.02
+
+    # ---------------------------------------------------------------- a: design
+    cv.letter("a", 0.0, T)
+    cv.title(0.16, T - 0.01, "Bid on the value of a Gabor")
+    sw, sh, gap, y0 = 0.62, 0.44, 0.13, T - 0.72
+    for k, (kind, lab) in enumerate([("gabor", "Gabor, 1.5 s"), ("fix", "Delay, 4–5.5 s"),
+                                     ("bid", "Bid, 3.5 s")]):
+        x = 0.1 + k * (sw + gap)
+        screen(ax, x, y0, sw, sh, kind)
+        ax.text(x + sw / 2, y0 - 0.05, lab, ha="center", va="top", fontsize=6)
+        if k:
+            ax.add_patch(FancyArrowPatch((x - gap + 0.02, y0 + sh / 2), (x - 0.02, y0 + sh / 2),
+                                         arrowstyle="-|>", mutation_scale=5, lw=0.6,
+                                         color="k", zorder=5))
+    ax.text(2.42, y0 + sh, "Auction (BDM):\nbidding the true\nvalue pays best",
+            fontsize=5.8, color=GREY, va="top", linespacing=1.15)
+    # sessions
+    ys = y0 - 0.42
+    ax.text(0.1, ys + 0.06, "Two scanning days, one mapping each (order counterbalanced)",
+            fontsize=6, va="bottom")
+    for k, m in enumerate(MAPS):
+        yy = ys - 0.2 - k * 0.24
+        ax.text(0.1, yy, f"Day {k + 1}", fontsize=6, va="center")
+        c = np.array(to_rgb(MAP_COL[m]))
+        ax.add_patch(FancyBboxPatch((0.5, yy - 0.09), 1.05, 0.18,
+                                    boxstyle="round,pad=0,rounding_size=0.03",
+                                    fc=0.25 * c + 0.75, ec="none", zorder=2))
+        ax.add_patch(FancyBboxPatch((1.6, yy - 0.09), 1.6, 0.18,
+                                    boxstyle="round,pad=0,rounding_size=0.03",
+                                    fc=0.5 * c + 0.5, ec="none", zorder=2))
+        ax.text(1.025, yy, "Learn: value shown", ha="center", va="center", fontsize=5.6,
+                zorder=3)
+        ax.text(2.4, yy, "fMRI: 8 runs × 23 bids", ha="center", va="center",
+                fontsize=5.6, zorder=3)
+        ax.text(3.25, yy, MAP_LABEL[m], color=MAP_COL[m], va="center", fontsize=6)
+
+    # ------------------------------------------------- b: what each code adapts to
+    cv.letter("b", 3.95, T)
+    cv.title(4.11, T - 0.01, "Two distributions to adapt to")
+    gb = cv.graph(4.32, T - 1.42, 1.15)
+    th, pr = prior_curve()
+    pr = pr / np.trapz(pr, th) * 180
+    gb.fill_between(th, 0, pr, color=C_V1, alpha=0.15, lw=0)
+    gb.plot(th, pr, color=C_V1, lw=1.0)
+    gb.set(xlim=(0, 180), xticks=[0, 90, 180], ylim=(0, None), yticks=[0, 1, 2],
+           xlabel="Orientation (deg)", ylabel="Relative frequency")
+    gb.set_title("Orientation prior", fontsize=6.3, color=C_V1, pad=3)
+    gc = cv.graph(5.95, T - 1.42, 1.15)
+    draw_mappings(gc, curves, labels=False)
+    gc.text(4, 37, "Misaligned", color=MAP_COL["cdf"], fontsize=6)
+    gc.text(178, 5, "Aligned", color=MAP_COL["inverse_cdf"], fontsize=6, ha="right")
+    gc.set_title("Values (this session)", fontsize=6.3, pad=3)
+
+    # ------------------------------------------------------- c: the schematic
+    top = 2.72
+    cv.letter("c", 0.0, top)
+    cv.title(0.16, top - 0.01, "The same Gabor, coded as an orientation in V1 and as a "
+             "value in IPS")
+    img, Wd, H = drawn_brain_hi()
+    img = img[:, ::-1]
+    bw, bx, by = 2.35, 1.72, 0.0
+    bh, _ = place_image(ax, img, bx, by, bw)
+    P = {k: np.array((bx + (1 - v[0]) * bw, by + v[1] * bw)) for k, v in NIH_REG.items()}
+    P["V1"] = np.array((bx + 0.03 * bw, by + 0.375 * bw))
+    path = [P["V1"] + (0.02, 0.1), P["IPS0"] + (-0.03, 0.14), P["IPS1-2"] + (0.0, 0.15),
+            P["IPS3-5"] + (0.05, 0.14), P["M1 hand"] + (-0.07, 0.09)]
+    fat_arrow(ax, path, 0.04, 0.11, [C_V1, REG_COL["IPS0"], C_IPS["IPS1-2"],
+                                     C_IPS["IPS3-5"], C_M1],
+              alpha=0.55, headlen=0.14, head=1.8, z=5)
+    lab = dict(fontsize=5.0, zorder=7, path_effects=halo, ha="center", va="top", **BOLD)
+    for k, dx in (("IPS0", -0.06), ("IPS1-2", 0.0), ("IPS3-5", 0.06)):
+        ax.text(P[k][0] + dx, P[k][1] - 0.06, k.replace("-", "–"), color=REG_COL[k], **lab)
+    ax.text(bx + bw - 0.05, 0.03, "Drawing: NIAID NIH BioArt", fontsize=4.5, color="0.6",
+            ha="right", va="bottom")
+
+    # stimulus -> V1
+    g, a = grating()
+    gx, gy = 0.25, 0.3
+    ax.imshow(np.dstack([g, g, g, a]), extent=(gx - 0.16, gx + 0.16, gy - 0.16, gy + 0.16),
+              zorder=6)
+    ax.text(gx + 0.2, gy, "Gabor\nat 60°", ha="left", va="center", fontsize=5.8,
+            linespacing=1.1)
+    ax.add_patch(FancyArrowPatch((gx + 0.62, gy + 0.03), P["V1"] + (-0.03, -0.05),
+                                 arrowstyle="-|>", mutation_scale=6, lw=0.6, color="k",
+                                 connectionstyle="arc3,rad=0.25", zorder=6))
+
+    # V1 code (left)
+    a1 = cv.axes(0.1, 0.62, 1.5, 1.5, z=12)
+    blank(a1, (-1.95, 1.95), (-1.95, 1.95))
+    ring_code(a1)
+    cv.title(0.12, top - 0.3, "V1: orientation on a ring", col=C_V1)
+    ax.text(0.12, top - 0.45, "Units dense at the common\ncardinals, in both sessions",
+            fontsize=5.8, color=C_V1, va="top", linespacing=1.15)
+    leader(ax, P["V1"], (1.5, 1.25))
+
+    # IPS code (above the brain)
+    a2 = cv.axes(2.05, 1.86, 1.75, 0.72, z=12)
+    a2.set(xlim=(-11, 44), ylim=(-0.75, 2.3))
+    a2.axis("off")
+    line_code(a2, "cdf", curves, y0=1.25, h=0.95)
+    line_code(a2, "inverse_cdf", curves, y0=0.0, h=0.95)
+    value_axis(a2, -0.3, label=None, tick=0.12, fs=5.3)
+    a2.text(44, -0.48, "CHF", ha="left", va="top", fontsize=5.3)
+    cv.title(3.95, top - 0.3, "IPS: value on a line", col=C_IPSL)
+    ax.text(3.95, top - 0.45, "Units dense where this\nsession's values are dense",
+            fontsize=5.8, color=C_IPSL, va="top", linespacing=1.15)
+    leader(ax, P["IPS1-2"], (2.6, 1.86))
+
+    # M1: the bid
+    a3 = cv.axes(4.05, 1.12, 0.95, 0.4, z=12)
+    blank(a3, (-0.1, 1.25), (-0.35, 0.3))
+    draw_slider(a3, bids={m: ori_to_val(m, EX_ORI, curves) for m in MAPS})
+    cv.title(3.95, 1.78, "M1: the bid", col=C_M1)
+    leader(ax, P["M1 hand"], (4.07, 1.38))
+
+    # how to read the codes (key)
+    kx, ky = 4.12, 0.62
+    xx = np.linspace(-1, 1, 60)
+    ax.fill_between(kx + 0.1 * xx, ky, ky + 0.15 * np.exp(-xx ** 2 / 0.12), color=GREY,
+                    alpha=0.35, lw=0)
+    ax.plot(kx + 0.1 * xx, ky + 0.15 * np.exp(-xx ** 2 / 0.12), color="0.3", lw=0.5)
+    ax.text(kx + 0.15, ky + 0.06, "A unit's tuning curve;\ndarker = responds more",
+            fontsize=5.3, color=GREY, va="center", linespacing=1.1)
+    ax.plot(kx, ky - 0.22, "o", ms=3, color="k")
+    ax.text(kx + 0.15, ky - 0.22, "The 60° Gabor", fontsize=5.3, color=GREY, va="center")
+    for k, m in enumerate(MAPS):
+        ax.plot(kx - 0.04 + 0.08 * k, ky - 0.42, marker="v", ms=3.5, color=MAP_COL[m])
+    ax.text(kx + 0.15, ky - 0.42, "Its bid", fontsize=5.3, color=GREY, va="center")
+
+    # ------------------------------------------------------- d: predictions
+    cv.letter("d", 5.35, top)
+    cv.title(5.51, top - 0.01, "Where bids should be noisy")
+    pred = pd.read_csv(PRED, sep="\t")
+    gd = []
+    for k, (cond, ttl, col) in enumerate([("perceptual_only", "Noise in V1", C_V1),
+                                          ("value_only", "Noise in IPS", C_IPSL)]):
+        g_ = cv.graph(5.85, 1.45 - k * 1.08, 1.25, aspect=0.58)
+        for m in MAPS:
+            q = pred[(pred.condition == cond) & (pred.mapping == m)].sort_values("orientation")
+            g_.plot(q.orientation, q.predicted_sd, color=MAP_COL[m], lw=1.0)
+        g_.set(xlim=(0, 180), xticks=[0, 90, 180], ylabel="Bid SD (CHF)")
+        g_.set_title(ttl, fontsize=6.3, color=col, pad=2)
+        if k:
+            g_.set_xlabel("Orientation (deg)")
+        else:
+            g_.set_xticklabels([])
+        gd.append(g_)
+    ymax = max(a_.get_ylim()[1] for a_ in gd)
+    for a_ in gd:
+        a_.set_ylim(0, ymax)
+    cv.save("B")
 
 
 # =========================================================================== version C
