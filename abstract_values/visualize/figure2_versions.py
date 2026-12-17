@@ -49,10 +49,10 @@ LADDER = [
     ("Perception", "Perception only", (1, 0, 0, 0)),
     ("Valuation", "Valuation only", (0, 1, 0, 0)),
     ("Sequential", "Both (Bedi et al.)", (1, 1, 0, 0)),
-    ("Categorical", "+ Boundary", (1, 1, 1, 0)),
+    ("Categorical", "+ Category at 90°", (1, 1, 1, 0)),
     ("Categorical, free prior", "+ Fitted prior", (1, 1, 1, 1)),
 ]
-MECH = ["Orientation\ncode", "Value\ncode", "Boundary\nat 90°", "Fitted\nprior"]
+MECH = ["Orientation\ncode", "Value\ncode", "Category\nat 90°", "Fitted\nprior"]
 
 
 # ------------------------------------------------------------------ helpers
@@ -91,7 +91,7 @@ def schematic(fig):
     boxes = {"perc": (11.5, 19.5, "#E3E9F5", "Perception"),
              "map": (34.5, 14.0, "0.93", "Learned mapping"),
              "val": (52.0, 19.5, "#ECE8F4", "Valuation"),
-             "cat": (73.8, 16.0, "0.93", "Boundary at 90°"),
+             "cat": (73.8, 16.0, "0.93", "Category at 90°"),
              }
     for k, (x, w, fc, t) in boxes.items():
         ax.add_patch(FancyBboxPatch((x, yb), w, hb, boxstyle="round,pad=0,rounding_size=1.3",
