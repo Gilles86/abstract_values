@@ -697,6 +697,56 @@ def ring_code(ax, n=16, R=1.0, h=0.5, stim=EX_ORI):
     ax.text(0, -0.1, "= 180° of tilt", ha="center", va="center", fontsize=5.5, color=GREY)
 
 
+def half_ring_code(ax, n=16, R=1.0, h=0.5, stim=EX_ORI):
+    """V1 on a half circle (a protractor): orientation theta sits at angle theta, 0 deg on
+    the left, 90 deg on top, 180 deg on the right, so no angle doubling. The wrap
+    (180 deg = 0 deg) is drawn as a dashed closing arc underneath. Units: von Mises in
+    orientation (period 180), dense at the cardinals; a unit near 0/180 shows at both ends."""
+    mu, wdt = v1_units(n)
+    th = np.linspace(0, 180, 721)
+    pos = np.pi - np.deg2rad(th)                     # angle on the half circle
+    ax.plot(R * np.cos(pos), R * np.sin(pos), color="0.55", lw=0.6, zorder=1)
+    # closing arc: 180 deg wraps back to 0 deg
+    cl = np.linspace(0, -np.pi, 200)
+    rc = 0.35
+    ax.plot(R * np.cos(cl), rc * np.sin(cl), color="0.55", lw=0.6, ls=(0, (2, 1.5)),
+            zorder=1)
+    ax.text(0, -rc - 0.12, "180° = 0°", ha="center", va="top", fontsize=5.3, color=GREY)
+    srad = np.deg2rad(stim)
+    resp_of = lambda c, kap: np.exp(kap * (np.cos(2 * (srad - c)) - 1))
+    units = []
+    for i in range(n):
+        c = np.deg2rad(mu[i])
+        kap = 1.0 / np.deg2rad(2 * 0.3 * wdt[i]) ** 2
+        units.append((resp_of(c, kap), c, kap))
+    for resp, c, kap in sorted(units, key=lambda u: u[0]):
+        f = np.exp(kap * (np.cos(2 * (np.deg2rad(th) - c)) - 1))
+        keep = f > 0.02
+        # split into contiguous runs (a unit at 0/180 has one run at each end)
+        idx = np.flatnonzero(keep)
+        runs = np.split(idx, np.flatnonzero(np.diff(idx) > 1) + 1) if idx.size else []
+        for rn in runs:
+            r = R + h * f[rn]
+            xs, ys = r * np.cos(pos[rn]), r * np.sin(pos[rn])
+            x0, y0 = R * np.cos(pos[rn]), R * np.sin(pos[rn])
+            poly = np.r_[np.c_[xs, ys], np.c_[x0, y0][::-1]]
+            ax.add_patch(Polygon(poly, fc=C_V1, ec="none", alpha=0.05 + 0.5 * resp,
+                                 zorder=2))
+            ax.plot(xs, ys, color=C_V1, lw=0.5, zorder=2)
+    rr = R + h + 0.22
+    for t in np.arange(0, 180.1, 22.5):
+        a = np.pi - np.deg2rad(t)
+        main = t % 45 == 0
+        ori_glyph(ax, rr * np.cos(a), rr * np.sin(a), t, 0.24 if main else 0.17,
+                  color="0.25" if main else "0.55", lw=1.0 if main else 0.7)
+        if main:
+            rl = rr + 0.27
+            ax.text(rl * np.cos(a), rl * np.sin(a), f"{t:.0f}°", ha="center", va="center",
+                    fontsize=5.2, color="0.35")
+    a = np.pi - srad
+    ax.plot(R * np.cos(a), R * np.sin(a), marker="o", ms=3.2, color="k", zorder=6)
+
+
 def line_code(ax, m, curves, y0=0.0, h=1.0, n=12, stim=EX_ORI):
     """IPS: log-Gaussian tuning curves on an ordered value line; preferred values at
     quantiles of this session's value distribution (dense where values are frequent)."""
@@ -848,11 +898,12 @@ def version_B():
                                  connectionstyle="arc3,rad=0.25", zorder=6))
 
     # V1 code (left)
-    a1 = cv.axes(0.08, 0.6, 1.62, 1.62, z=12)
-    blank(a1, (-2.15, 2.15), (-2.15, 2.15))
-    ring_code(a1)
-    cv.title(0.12, top - 0.3, "V1: orientation on a ring", col=C_V1)
-    ax.text(0.12, top - 0.45, "Units dense at the common\ncardinals, on both days",
+    a1 = cv.axes(0.0, 0.95, 1.75, 1.75 * 3.0 / 4.3, z=12)
+    blank(a1, (-2.15, 2.15), (-0.75, 2.25))
+    half_ring_code(a1)
+    cv.title(0.12, top - 0.3, "V1: orientation on a circle", col=C_V1)
+    ax.text(0.12, top - 0.45, "Units dense at the common cardinals,\non both days; "
+            "180° wraps back to 0°",
             fontsize=5.8, color=C_V1, va="top", linespacing=1.15)
     leader(ax, P["V1"], (1.6, 1.3))
 
