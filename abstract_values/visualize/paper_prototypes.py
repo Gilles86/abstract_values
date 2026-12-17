@@ -4,7 +4,7 @@
             behaviour, predicted neural geometry (circle in V1, line in IPS)
     Fig. 2  Behaviour and model
     Fig. 3  From circle to line: where orientation is coded, circular vs ordered code along
-            the hierarchy, pattern geometry, vertical as a category, tuning follows the quantile
+            the hierarchy, pattern geometry, horizontal (90 deg) as a category, tuning follows the quantile
     Fig. 4  Coupling from V1 follows the mapping
     Fig. 5  Neural noise reaches the bid
 
@@ -215,7 +215,7 @@ def fig2(pdf, cells):
                         color=MAP_COL[mp], alpha=0.25, lw=0)
         ax.plot(g.orientation, g["mean"], color=MAP_COL[mp], lw=1.1)
     ax.set(xlabel="Orientation (deg)", ylabel="Bid SD (CHF)", xticks=[0, 90, 180],
-           ylim=(0, None), title="Bid noise dips at vertical")
+           ylim=(0, None), title="Bid noise dips at horizontal")
     axes.append(ax)
 
     gs2 = fig.add_gridspec(1, 3, left=0.17, right=0.98, bottom=0.10, top=0.40, wspace=0.55)
@@ -295,7 +295,7 @@ def fig3(pdf, cells):
     letter(fig, ax, "c", dx=-0.07)
     axes.append(ax)
 
-    # d: vertical as a category, identical under both mappings
+    # d: horizontal (90 deg) as a category, identical under both mappings
     ax = fig.add_axes([0.42, 0.10, 0.18, 0.30])
     ig = pd.read_csv(A3 / "index_group.tsv", sep="\t")
     ig = ig[ig.kind == "crossnobis"]
@@ -307,7 +307,7 @@ def fig3(pdf, cells):
             ax.plot(x, r.global_ratio, "o", color=MAP_COL[mp], mec="k", mew=0.6, ms=5)
     ax.axhline(1, color="0.7", lw=0.6, ls="--", zorder=0)
     ax.set(xticks=[0, 1], xticklabels=["V1", "IPS"], xlim=(-0.6, 1.6), ylim=(0.8, 3),
-           ylabel="90° vs others (ratio)", title="Vertical stands apart")
+           ylabel="90° vs others (ratio)", title="Horizontal stands apart")
     for k, mp in enumerate(["cdf", "inverse_cdf"]):
         ax.text(0.03, 0.97 - k * 0.09, MAP_LABEL[mp], color=MAP_COL[mp], fontsize=6.5,
                 va="top", transform=ax.transAxes)

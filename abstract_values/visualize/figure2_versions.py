@@ -168,12 +168,15 @@ def schematic(fig):
     ax.plot(xx[keep], bell[keep], color=C_CAT, lw=0.9, zorder=4)
     ax.plot(xx[~keep], bell[~keep], color="0.6", lw=0.7, ls=(0, (1.2, 1.0)), zorder=4)
     ax.plot([xm, xm], [Y0, Y0 + 4.6], color="k", lw=0.7, zorder=5)
-    ax.text(xm + 2.6, Y0 + 2.5, "Cut", fontsize=4.8, color="0.45", ha="center", va="center")
+    # the 90 deg Gabor itself: all its mass in a 0.5 CHF window at 22
+    ax.add_patch(plt.Rectangle((xm - 0.3, Y0), 0.6, 4.6, fc=C_CAT, ec="none", zorder=5))
+    ax.text(xm, Y0 + 5.0, "90°", ha="center", va="bottom", fontsize=4.6, color="0.2")
+    ax.text(xm + 2.6, Y0 + 1.6, "Cut", fontsize=4.8, color="0.45", ha="center", va="center")
     ax.plot([X0, X1], [Y0, Y0], color="0.4", lw=0.5, zorder=4)
     ax.text(xm, Y0 - 0.7, "22", ha="center", va="top", fontsize=4.8, color="0.35")
     ax.text(X0 + 0.2, Y0 - 0.7, "<90°", ha="left", va="top", fontsize=4.6, color="0.35")
     ax.text(X1 - 0.2, Y0 - 0.7, ">90°", ha="right", va="top", fontsize=4.6, color="0.35")
-    ax.text(xm, 3.95, "Bid stays on its side of 22", ha="center", va="center", fontsize=5.4)
+    ax.text(xm, 3.95, "Never crosses 22; 90° bids 22", ha="center", va="center", fontsize=5.4)
     badge(ax, x + 1.2, yb + hb - 1.4, 3)
 
     # bid slider
@@ -261,7 +264,7 @@ def behaviour(fig, cells, g):
            ylim=(-0.16, 0.32), yticks=[-0.1, 0, 0.1, 0.2], ylabel="CHF per deg")
     for lab, m in zip(ax.get_xticklabels(), ["inverse_cdf", "cdf"]):
         lab.set_color(MAP_COL[m])
-    ax.set_title("Bias slope near vertical", fontsize=6.8, loc="left", pad=4)
+    ax.set_title("Bias slope near horizontal", fontsize=6.8, loc="left", pad=4)
     despine(ax)
     letter(fig, "c", 3.05, y0 + h + 0.27)
 
@@ -269,8 +272,8 @@ def behaviour(fig, cells, g):
     ax = ax_in(fig, 5.15, y0, 2.0, h)
     ppc_panel(ax, g, "sd")
     ax.set(ylabel="Bid SD (CHF)", ylim=(0, 4.0), yticks=[0, 1, 2, 3])
-    ax.set_title("Bids are least noisy at vertical", fontsize=6.8, loc="left", pad=4)
-    ax.annotate("Vertical", xy=(90, 0.45), xytext=(62, 0.25), fontsize=5.6, color="0.3",
+    ax.set_title("Bids are least noisy at horizontal", fontsize=6.8, loc="left", pad=4)
+    ax.annotate("Horizontal", xy=(90, 0.45), xytext=(62, 0.25), fontsize=5.6, color="0.3",
                 ha="right", va="center",
                 arrowprops=dict(arrowstyle="-|>", lw=0.5, color="0.3", mutation_scale=5,
                                 shrinkB=2, connectionstyle="arc3,rad=-0.2"))
@@ -344,7 +347,7 @@ def prior(fig):
     ax.text(100, pc["median"].max() * 0.98, "Fitted to the bids", color=C_V1, fontsize=6,
             va="center")
     ax.text(45, 0.95, "Bedi et al.", color="0.45", fontsize=6, ha="center")
-    ax.annotate("Vertical more\ncommon than\nhorizontal", xy=(90, pc["median"].max()),
+    ax.annotate("Horizontal more\ncommon than\nvertical", xy=(90, pc["median"].max()),
                 xytext=(40, 2.75), fontsize=5.6, color="0.3", ha="center", va="top",
                 arrowprops=dict(arrowstyle="-|>", lw=0.5, color="0.3", mutation_scale=5,
                                 shrinkB=3, connectionstyle="arc3,rad=-0.25"))
