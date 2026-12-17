@@ -744,9 +744,9 @@ def version_B():
 
     # ---------------------------------------------------------------- a: design
     cv.letter("a", 0.0, T)
-    cv.title(0.16, T - 0.01, "Bid on the value of a Gabor")
+    cv.title(0.16, T - 0.01, "Bid on the value of an oriented grating")
     sw, sh, gap, y0 = 0.62, 0.44, 0.13, T - 0.72
-    for k, (kind, lab) in enumerate([("gabor", "Gabor, 1.5 s"), ("fix", "Delay, 4–5.5 s"),
+    for k, (kind, lab) in enumerate([("gabor", "Grating, 1.5 s"), ("fix", "Delay, 4–5.5 s"),
                                      ("bid", "Bid, 3.5 s")]):
         x = 0.1 + k * (sw + gap)
         screen(ax, x, y0, sw, sh, kind)
@@ -779,23 +779,15 @@ def version_B():
 
     # ------------------------------------------------- b: what each code adapts to
     cv.letter("b", 3.28, T)
-    cv.title(3.44, T - 0.01, "Orientations are spread the same way on both days; "
-             "values are not")
-    gw, gy = 0.92, T - 1.36
-    gb = cv.graph(3.62, gy, gw)
-    th, pr = prior_curve()
-    pr = pr / np.trapz(pr, th) * 180
-    gb.fill_between(th, 0, pr, color=C_V1, alpha=0.15, lw=0)
-    gb.plot(th, pr, color=C_V1, lw=1.0)
-    gb.set(xlim=(0, 180), xticks=[0, 90, 180], ylim=(0, 2.6), yticks=[0, 1, 2],
-           xlabel="Orientation (deg)", ylabel="Relative frequency")
-    gb.set_title("Orientation prior", fontsize=6.3, color=C_V1, pad=3)
-    gc = cv.graph(4.9, gy, gw)
+    cv.title(3.44, T - 0.01, "Same orientations on both days; the mapping decides\n"
+             "which values are common")
+    gw, gy = 1.12, T - 1.55
+    gc = cv.graph(3.78, gy, gw)
     draw_mappings(gc, curves, rug=False, labels=False)
     gc.text(4, 37, "Misaligned", color=MAP_COL["cdf"], fontsize=5.8)
     gc.text(178, 5, "Aligned", color=MAP_COL["inverse_cdf"], fontsize=5.8, ha="right")
-    gc.set_title("Mapping", fontsize=6.3, pad=3)
-    gd_ = cv.graph(6.2, gy, gw)
+    gc.set_title("Mapping (23 equally common orientations)", fontsize=6.0, pad=3)
+    gd_ = cv.graph(5.88, gy, gw)
     vv = np.linspace(2, 42, 400)
     for m in MAPS:
         vals = curves[m][1][1:-1]
@@ -805,12 +797,12 @@ def version_B():
         gd_.plot(vv, k_, color=MAP_COL[m], lw=1.0)
     gd_.set(xlim=(2, 42), xticks=[2, 22, 42], ylim=(0, 2.6), yticks=[0, 1, 2],
             xlabel="Value (CHF)", ylabel="Relative frequency")
-    gd_.set_title("Values", fontsize=6.3, pad=3)
+    gd_.set_title("Values this produces", fontsize=6.0, pad=3)
 
     # ------------------------------------------------------- c: the schematic
     top = 3.08
     cv.letter("c", 0.0, top)
-    cv.title(0.16, top - 0.01, "The same Gabor, coded as an orientation in V1 and as a "
+    cv.title(0.16, top - 0.01, "The same grating, coded as an orientation in V1 and as a "
              "value in IPS")
     img, Wd, H = drawn_brain_hi()
     img = img[:, ::-1]
@@ -834,7 +826,7 @@ def version_B():
     gx, gy = 0.25, 0.3
     ax.imshow(np.dstack([g, g, g, a]), extent=(gx - 0.16, gx + 0.16, gy - 0.16, gy + 0.16),
               zorder=6)
-    ax.text(gx + 0.2, gy, "Gabor\nat 60°", ha="left", va="center", fontsize=5.8,
+    ax.text(gx + 0.2, gy, "Grating\nat 60°", ha="left", va="center", fontsize=5.8,
             linespacing=1.1)
     ax.add_patch(FancyArrowPatch((gx + 0.62, gy + 0.03), P["V1"] + (-0.03, -0.05),
                                  arrowstyle="-|>", mutation_scale=6, lw=0.6, color="k",
@@ -878,10 +870,10 @@ def version_B():
                     alpha=0.35, lw=0)
     ax.plot(kx + 0.1 * xx, ky + 0.15 * np.exp(-xx ** 2 / 0.12), color="0.3", lw=0.5)
     ax.text(kx + 0.17, ky + 0.06, "One neural population's tuning curve;\n"
-            "darker fill = stronger response to the Gabor", fontsize=5.5, color=GREY,
+            "darker fill = stronger response to the grating", fontsize=5.5, color=GREY,
             va="center", linespacing=1.1)
     ax.plot(kx, ky - 0.25, "o", ms=3, color="k")
-    ax.text(kx + 0.17, ky - 0.25, "The Gabor's orientation (V1) or value (IPS)",
+    ax.text(kx + 0.17, ky - 0.25, "The grating's orientation (V1) or value (IPS)",
             fontsize=5.5, color=GREY, va="center")
     for k, m in enumerate(MAPS):
         ax.plot(kx - 0.04 + 0.08 * k, ky - 0.47, marker="v", ms=3.5, color=MAP_COL[m])

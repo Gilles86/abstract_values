@@ -88,10 +88,9 @@ def schematic(fig):
     ax.axis("off")
     curves = mapping_curves()
     yb, hb = 3.0, 11.5               # box bottom, height
-    boxes = {"perc": (11.5, 19.5, "#E3E9F5", "Perception"),
-             "map": (34.5, 14.0, "0.93", "Learned mapping"),
-             "val": (52.0, 19.5, "#ECE8F4", "Valuation"),
-             "cat": (73.8, 16.0, "0.93", "Category at 90°"),
+    boxes = {"perc": (11.5, 22.0, "#E3E9F5", "Perception"),
+             "val": (46.5, 22.0, "#ECE8F4", "Valuation"),
+             "cat": (71.0, 18.0, "0.93", "Category at 90°"),
              }
     for k, (x, w, fc, t) in boxes.items():
         ax.add_patch(FancyBboxPatch((x, yb), w, hb, boxstyle="round,pad=0,rounding_size=1.3",
@@ -125,17 +124,6 @@ def schematic(fig):
             fontsize=5.4)
     badge(ax, x + 1.2, yb + hb - 1.4, 1)
     badge(ax, x + w - 2.2, 10.6, 4, r=0.75, fs=4.8)
-
-    # mapping
-    x, w = boxes["map"][:2]
-    for m in MAPS:
-        o, v = curves[m]
-        X = x + 2.0 + o / 180 * (w - 4.0)
-        Y = 4.6 + (v - 2) / 40 * 6.2
-        ax.plot(X, Y, color=MAP_COL[m], lw=0.9, zorder=4)
-    ax.plot([x + 2.0, x + w - 2.0], [4.4, 4.4], color="0.4", lw=0.5, zorder=4)
-    ax.plot([x + 2.0, x + 2.0], [4.4, 11.0], color="0.4", lw=0.5, zorder=4)
-    ax.text(x + w / 2, 3.65, "Orientation to CHF", ha="center", va="center", fontsize=5.4)
 
     # valuation: value distribution per mapping
     x, w = boxes["val"][:2]
@@ -187,7 +175,10 @@ def schematic(fig):
     ax.text((xs0 + xs1) / 2, 2.9, "Bid", ha="center", va="center", fontsize=6.5)
 
     # arrows
-    xs = [(8.9, 11.4), (31.1, 34.4), (48.6, 51.9), (71.6, 73.7), (89.9, 91.3)]
+    xs = [(8.9, 11.4), (34.0, 46.2), (68.8, 70.8), (89.3, 91.3)]
+    ax.text(40.1, 9.4, "Learned\nmapping", ha="center", va="bottom", fontsize=5.8,
+            linespacing=1.0)
+    ax.text(40.1, 7.8, "(Fig. 1b)", ha="center", va="top", fontsize=5.4, color="0.4")
     for a, b in xs:
         ax.add_patch(FancyArrowPatch((a, 8.6), (b, 8.6), arrowstyle="-|>",
                                      mutation_scale=6, lw=0.8, color="k", zorder=5))
