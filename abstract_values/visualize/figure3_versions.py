@@ -359,8 +359,8 @@ def ninety_panel(fig):
     pred = mt.value_code_pred.iloc[0]
     bx.axhline(pred, color=C_VAL, lw=0.8, ls=(0, (3, 1.5)))
     bx.axhline(1, color="0.7", lw=0.6, ls="--", zorder=0)
-    bx.text(1.45, pred * 1.35, "Value code", color=C_VAL, fontsize=5.8, ha="right",
-            va="bottom")
+    bx.text(1.55, pred / 1.4, "Graded\nvalue code", color=C_VAL, fontsize=5.6, ha="right",
+            va="top", linespacing=1.0)
     for j, (r, lab) in enumerate((("V1", "V1"), ("IPS", "IPS"))):
         row = mt[mt.roi == r].iloc[0]
         col = C_V1 if r == "V1" else C_IPS
@@ -373,7 +373,7 @@ def ninety_panel(fig):
     despine(bx)
     fig.text(6.87 / W, 1.62 / H, "Same under\nboth mappings", fontsize=6, ha="center",
              va="bottom", linespacing=1.0)
-    title(fig, "90° stands apart: a category in orientation, not value", 4.35, 1.68)
+    title(fig, "90° (= 22 CHF) stands apart, more in IPS", 4.35, 1.68)
     letter(fig, "d", 3.75, 1.92)
 
 
