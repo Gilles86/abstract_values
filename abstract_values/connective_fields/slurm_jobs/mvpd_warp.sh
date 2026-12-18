@@ -7,7 +7,7 @@
 #SBATCH --mem=16G
 #SBATCH --time=00:45:00
 
-# Per-voxel most-connected V1 orientation (mvpd_warp.py).
+# Multivariate V1 -> target mapping, cross-session transfer with a warped channel axis (mvpd_warp.py).
 #
 # Usage:
 #   sbatch --array=3-30 peaks.sh
@@ -29,4 +29,4 @@ cd "$REPO"
 conda run --no-capture-output -n abstract_values python -u -W ignore \
     -m abstract_values.connective_fields.mvpd_warp "$PARTICIPANT_LABEL" \
     --bids-folder /shares/zne.uzh/gdehol/ds-abstractvalue \
-    --lags "" --target-roi "${TARGET_ROI:-IPS0+IPS12+IPS345}" --selection "${SELECTION:-null}"
+    --lags "${LAGS:-1}" --target-roi "${TARGET_ROI:-IPS0+IPS12+IPS345}" --selection "${SELECTION:-null}"
