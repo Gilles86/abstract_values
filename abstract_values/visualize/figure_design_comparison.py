@@ -235,7 +235,7 @@ def main():
     ax.spines["left"].set_position(("outward", 2))
     for i, des in enumerate(DES):
         fig.text((4.45 + i * 0.68) / W, 3.55 / H, DES_LAB[des], color=DES_COL[des], fontsize=5.8)
-    fig.text(4.45 / W, 2.05 / H, "Lower = more sensitive.  × identical predictions;  ▲ not reached",
+    fig.text(4.45 / W, 2.05 / H, "Lower = more sensitive.  × identical predictions;  triangle: never reached",
              fontsize=5.6, color="0.35")
 
     # d: model-RDM correlations per design
