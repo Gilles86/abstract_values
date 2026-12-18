@@ -177,9 +177,19 @@ def main():
     letter(fig, "a", 0, 5.58)
     title(fig, "Four candidate mapping pairs (orientations always uniform)", 0.25, 5.45)
     for i, des in enumerate(DES):
-        ax = ax_in(fig, 0.4 + i * 1.75, 4.4, 1.35, 0.85)
+        ax = ax_in(fig, 0.4 + i * 1.75, 4.4, 1.12, 0.85)
+        mg = ax_in(fig, 0.4 + i * 1.75 + 1.17, 4.4, 0.3, 0.85, sharey=ax)
+        yy = np.linspace(0, 46, 200)
         for k, v in enumerate(D[des]):
             ax.plot(ORI, v, "-o", ms=1.4, lw=0.9, color=SES_COL[k])
+            dens = stats.norm.pdf(yy[:, None], v[None], 2.5).mean(1)
+            mg.fill_betweenx(yy, 0, dens, color=SES_COL[k], alpha=0.25, lw=0)
+            mg.plot(dens, yy, color=SES_COL[k], lw=0.8)
+        mg.set_xlim(0, None)
+        mg.axis("off")
+        if i == 0:
+            mg.text(0.5, 1.0, "Value\ndistribution", transform=mg.transAxes, fontsize=5.4,
+                    color="0.35", ha="center", va="bottom")
         ax.set(xlim=(0, 180), ylim=(0, 46), xticks=[0, 90, 180], yticks=[2, 22, 42])
         ax.tick_params(labelsize=6)
         ax.set_xlabel("Orientation (°)", labelpad=1, fontsize=6.5)
